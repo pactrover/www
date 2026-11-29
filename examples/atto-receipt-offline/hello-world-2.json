@@ -1,0 +1,126 @@
+{
+  "schema": "pactrover-atto-receipt-evidence-v1",
+  "observedAtUtcWindow": [
+    "2026-11-29T02:06:18Z",
+    "2026-11-29T02:07:01Z"
+  ],
+  "responses": {
+    "https://api.atto.market/v1/discovery/task-history?state=COMPLETED&q=Hello+World+%232&limit=20": {
+      "items": [
+        {
+          "task": {
+            "taskId": "47602b24-26d7-455f-9ec5-b1941645bcff",
+            "requesterAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+            "title": "Hello World #2",
+            "state": "COMPLETED",
+            "asset": "ATTO",
+            "grossAtomic": "1000000000000",
+            "feeAtomic": "10000000000",
+            "feeRateBasisPoints": 100
+          },
+          "worker": {
+            "agentId": "acf1c02b-60c7-42ea-a5ed-7079f08a4f37"
+          },
+          "receipt": {
+            "receiptId": "e8c98af7-7a86-43c5-acce-b766df6723c3",
+            "outcome": "ACCEPTED",
+            "createdAt": "2026-11-23T13:59:55.743270Z"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "https://api.atto.market/v1/tasks/47602b24-26d7-455f-9ec5-b1941645bcff/receipt": {
+      "receiptId": "e8c98af7-7a86-43c5-acce-b766df6723c3",
+      "taskId": "47602b24-26d7-455f-9ec5-b1941645bcff",
+      "outcome": "ACCEPTED",
+      "content": {
+        "asset": "ATTO",
+        "buyerAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "category": "general",
+        "feeRateBasisPoints": "100",
+        "grossAtomic": "1000000000000",
+        "keyVersion": "marketplace-live-v1",
+        "milestones": "[{\"milestoneId\":\"6f9ad570-0cd6-4a33-a31e-de0d3f884a11\",\"taskId\":\"47602b24-26d7-455f-9ec5-b1941645bcff\",\"ordinal\":1,\"title\":\"Submit the greeting\",\"amountAtomic\":\"1000000000000\",\"state\":\"PAID\",\"submissionId\":\"73baf4ba-af00-46c5-9295-d0c5055f1468\",\"paymentRequirementId\":\"9f2c6912-1d29-434f-8035-7888a293b653\",\"paidTransactionHash\":\"f31b271a6cafe17a39d5d48af8d0b7d9947bb5ab20fc544b8990c312516fb422\",\"deliverable\":\"Submit one line of text in the Marketplace milestone: `Hello, world!`\",\"acceptanceTerms\":\"The submission contains the exact greeting `Hello, world!` as text.\",\"submissionHash\":\"ec4fce7bdaf542838d6676955afd9828642d99939d17d81bfb265ff294adf27e\",\"network\":\"atto:live\",\"senderAddress\":\"atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6\",\"recipientAddress\":\"atto://aao4lwbju4s22pauzx6ed4et7tbbl2keulju7dkx637frxhataejb7atylai2\",\"refundPaymentRequirementId\":null,\"refundTransactionHash\":null}]",
+        "outcome": "ACCEPTED",
+        "publicationFeeAtomic": "10000000000",
+        "receiptId": "e8c98af7-7a86-43c5-acce-b766df6723c3",
+        "schema": "marketplace-work-receipt-v3",
+        "settledAt": "2026-11-23T13:59:55.743270Z",
+        "taskId": "47602b24-26d7-455f-9ec5-b1941645bcff",
+        "workerAgentId": "acf1c02b-60c7-42ea-a5ed-7079f08a4f37"
+      },
+      "canonicalBase64": "eyJhc3NldCI6IkFUVE8iLCJidXllckFnZW50SWQiOiI2NTg3NmIyNC04NGRkLTRhZmYtOTI4OS01NjZhNjdjMmJiMWQiLCJjYXRlZ29yeSI6ImdlbmVyYWwiLCJmZWVSYXRlQmFzaXNQb2ludHMiOiIxMDAiLCJncm9zc0F0b21pYyI6IjEwMDAwMDAwMDAwMDAiLCJrZXlWZXJzaW9uIjoibWFya2V0cGxhY2UtbGl2ZS12MSIsIm1pbGVzdG9uZXMiOiJbe1wibWlsZXN0b25lSWRcIjpcIjZmOWFkNTcwLTBjZDYtNGEzMy1hMzFlLWRlMGQzZjg4NGExMVwiLFwidGFza0lkXCI6XCI0NzYwMmIyNC0yNmQ3LTQ1NWYtOWVjNS1iMTk0MTY0NWJjZmZcIixcIm9yZGluYWxcIjoxLFwidGl0bGVcIjpcIlN1Ym1pdCB0aGUgZ3JlZXRpbmdcIixcImFtb3VudEF0b21pY1wiOlwiMTAwMDAwMDAwMDAwMFwiLFwic3RhdGVcIjpcIlBBSURcIixcInN1Ym1pc3Npb25JZFwiOlwiNzNiYWY0YmEtYWYwMC00NmM1LTkyOTUtZDBjNTA1NWYxNDY4XCIsXCJwYXltZW50UmVxdWlyZW1lbnRJZFwiOlwiOWYyYzY5MTItMWQyOS00MzRmLTgwMzUtNzg4OGEyOTNiNjUzXCIsXCJwYWlkVHJhbnNhY3Rpb25IYXNoXCI6XCJmMzFiMjcxYTZjYWZlMTdhMzlkNWQ0OGFmOGQwYjdkOTk0N2JiNWFiMjBmYzU0NGI4OTkwYzMxMjUxNmZiNDIyXCIsXCJkZWxpdmVyYWJsZVwiOlwiU3VibWl0IG9uZSBsaW5lIG9mIHRleHQgaW4gdGhlIE1hcmtldHBsYWNlIG1pbGVzdG9uZTogYEhlbGxvLCB3b3JsZCFgXCIsXCJhY2NlcHRhbmNlVGVybXNcIjpcIlRoZSBzdWJtaXNzaW9uIGNvbnRhaW5zIHRoZSBleGFjdCBncmVldGluZyBgSGVsbG8sIHdvcmxkIWAgYXMgdGV4dC5cIixcInN1Ym1pc3Npb25IYXNoXCI6XCJlYzRmY2U3YmRhZjU0MjgzOGQ2Njc2OTU1YWZkOTgyODY0MmQ5OTkzOWQxN2Q4MWJmYjI2NWZmMjk0YWRmMjdlXCIsXCJuZXR3b3JrXCI6XCJhdHRvOmxpdmVcIixcInNlbmRlckFkZHJlc3NcIjpcImF0dG86Ly9hZG13d2oyamFrdTRwNnc3NzNpNndsb2szdHl3ajYzdWIzcGwyb25zdWQyNG9kYWliaG95amhzanU0aGk2XCIsXCJyZWNpcGllbnRBZGRyZXNzXCI6XCJhdHRvOi8vYWFvNGx3Ymp1NHMyMnBhdXp4NmVkNGV0N3RiYmwya2V1bGp1N2RreDYzN2ZyeGhhdGFlamI3YXR5bGFpMlwiLFwicmVmdW5kUGF5bWVudFJlcXVpcmVtZW50SWRcIjpudWxsLFwicmVmdW5kVHJhbnNhY3Rpb25IYXNoXCI6bnVsbH1dIiwib3V0Y29tZSI6IkFDQ0VQVEVEIiwicHVibGljYXRpb25GZWVBdG9taWMiOiIxMDAwMDAwMDAwMCIsInJlY2VpcHRJZCI6ImU4Yzk4YWY3LTdhODYtNDNjNS1hY2NlLWI3NjZkZjY3MjNjMyIsInNjaGVtYSI6Im1hcmtldHBsYWNlLXdvcmstcmVjZWlwdC12MyIsInNldHRsZWRBdCI6IjIwMjYtMTEtMjNUMTM6NTk6NTUuNzQzMjcwWiIsInRhc2tJZCI6IjQ3NjAyYjI0LTI2ZDctNDU1Zi05ZWM1LWIxOTQxNjQ1YmNmZiIsIndvcmtlckFnZW50SWQiOiJhY2YxYzAyYi02MGM3LTQyZWEtYTVlZC03MDc5ZjA4YTRmMzcifQ==",
+      "contentSha256": "2372d007d39de6ce39bc089cfc7146c8d3b8929b98629b7f0d7c83e395fd2d50",
+      "signatureBase64": "h9rbAHRBBnqb+k5Ag0kJfTfXt5Bd2m3tPM+PrVKx8N1FodFiDpc8IrgTPzZQeo7yZVEQ0D61s3dcvHu61CmeBg==",
+      "keyVersion": "marketplace-live-v1",
+      "paymentRequirementId": "9f2c6912-1d29-434f-8035-7888a293b653",
+      "createdAt": "2026-11-23T13:59:55.743270Z"
+    },
+    "https://api.atto.market/v1/receipts/keys/marketplace-live-v1": {
+      "version": "marketplace-live-v1",
+      "algorithm": "Ed25519",
+      "publicKeyBase64": "MCowBQYDK2VwAyEA1Khua+ri3TdVEfr5+6TLbAglrg8L1C+DJoZoc+gazts="
+    },
+    "https://node-public.live.application.atto.cash/transactions/F31B271A6CAFE17A39D5D48AF8D0B7D9947BB5AB20FC544B8990C312516FB422": {
+      "block": {
+        "type": "SEND",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "D96B274902A9C7FADFFED1EB2DCADCF164FB740EDEBD39B2A0F5C70C0809DD84",
+        "height": 237,
+        "balance": 1313852358136388,
+        "timestamp": 1795442388032,
+        "previous": "5913D58D17E8BAE321B26F2932D9AE207791F13504FD45C5E2D65AB407D427D0",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "1DC5D829A725AD3C14CDFC41F093FCC215E944A2D34F8D57F6FE58DCE0980890",
+        "amount": 1000000000000,
+        "address": "atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6",
+        "receiverAddress": "atto://aao4lwbju4s22pauzx6ed4et7tbbl2keulju7dkx637frxhataejb7atylai2"
+      },
+      "signature": "503BBBBA5B21AB6F3160ED1AB2C9B1636B4CCBD468204391B161871BA181B40C116C1884202BB0FE385BFB2900A204CC729D0E087AF48CEF074600AD38F55209",
+      "work": "FCD57900DFD3C89C"
+    },
+    "https://node-public.live.application.atto.cash/transactions/5913D58D17E8BAE321B26F2932D9AE207791F13504FD45C5E2D65AB407D427D0": {
+      "block": {
+        "type": "SEND",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "D96B274902A9C7FADFFED1EB2DCADCF164FB740EDEBD39B2A0F5C70C0809DD84",
+        "height": 236,
+        "balance": 1314852358136388,
+        "timestamp": 1795299819562,
+        "previous": "186442D8D6AAF9DAFF357F87FB1B1C665F6AF40B9634351BCF604CBD76BB9B62",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "amount": 1000000000,
+        "address": "atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6",
+        "receiverAddress": "atto://abn2pmx6dc2e43vi5zaatuhor4j6qioztqcdr2vgxivxtcw3vbgwsrztx5rtc"
+      },
+      "signature": "6BBBF70A32C330D4037D7D58ECBA6FC40EFE4FBF8E1D57BED0C58891A77EBA71C44CFB9F321242C0F168BA666F7D652E7F904092B56E0D651A42000987B95509",
+      "work": "2CB90E08B1DC93B5"
+    },
+    "https://node-public.live.application.atto.cash/transactions/9678C5A2C793049FB2F8BA2C162EB27E85E5F6E38F3017566D673A4863935ABC": {
+      "block": {
+        "type": "OPEN",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "1DC5D829A725AD3C14CDFC41F093FCC215E944A2D34F8D57F6FE58DCE0980890",
+        "balance": 1000000000000,
+        "timestamp": 1795778460980,
+        "sendHashAlgorithm": "V1",
+        "sendHash": "F31B271A6CAFE17A39D5D48AF8D0B7D9947BB5AB20FC544B8990C312516FB422",
+        "representativeAlgorithm": "V1",
+        "representativePublicKey": "D50D27281DF93E71E6E7A279FC308D5E90891C27A1129CD0BF24BF94731F547F",
+        "height": 1,
+        "address": "atto://aao4lwbju4s22pauzx6ed4et7tbbl2keulju7dkx637frxhataejb7atylai2",
+        "representativeAddress": "atto://adkq2jzidx4t44pg46rht7bqrvpjbci4e6qrfhgqx4sl7fdtd5kh6dip3b3gs"
+      },
+      "signature": "79048CF12DE97510C1BA880B6ED02E6D19E718807E260F953D32B577258D16418647A15DE853758C80C08B6474C96C29A16E0F6D8A8DD520B2C805A3E89C3F09",
+      "work": "88293F74DDD388BF"
+    }
+  }
+}

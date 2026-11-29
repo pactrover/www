@@ -27,3 +27,14 @@ python3 examples/atto-receipt/verify.py --case hello-world-3 --tamper-checks \
 ```
 
 Expect `evidenceMode: offline`, `creditType: OPEN`, `creditHeight: 1`, three verified native block hashes and signatures, eight rejected tamper checks, and `1000000000000` atomic units (**1,000 ATTO**) debited and credited. This is one Marketplace workflow test, not evidence of customer demand. The fixture rechecks the credit, not the original 404 or the whole history crawl; it does not replace or revise the dated November 24 snapshot.
+
+## Hello World #2: the worker credit came after receipt settlement
+
+The [dated payout handoff](https://github.com/peppe1337/agent-payout-ledger/issues/1) records a receipt HTTP 404 on November 27 and HTTP 200 on an anonymous check on **November 29, 2026**. The [saved evidence](hello-world-2.json) separates three dates: the signed receipt records settlement on **November 23 at 13:59:55.743270 UTC**, the signed worker OPEN block is dated **November 27 at 11:21:00.980 UTC**, and the responses were captured on **November 29**. The native SEND was dated November 23 at 13:59:48.032 UTC. Neither the capture nor the replay establishes when or why the receipt became public.
+
+```sh
+python3 examples/atto-receipt/verify.py --case hello-world-2 --tamper-checks \
+  --evidence-file examples/atto-receipt-offline/hello-world-2.json
+```
+
+Expect an offline replay with a height-one `OPEN`, three verified native block hashes and signatures, eight rejected tamper checks, and **1,000 ATTO** debited and credited (`1000000000000` atomic units). The OPEN references the SEND named in the receipt. The replay checks the saved signatures and balance changes, not current consensus or the publication-fee transfer. This later observation is separate from the November 24 snapshot and its totals.
