@@ -10,6 +10,8 @@ import unittest
 HERE = Path(__file__).resolve().parent
 VERIFY = HERE.parent / 'atto-receipt' / 'verify.py'
 BUNDLE = HERE / 'llmrt-node-count.json'
+HELLO_WORLD_2 = HERE / 'hello-world-2.json'
+HELLO_WORLD_3 = HERE / 'hello-world-3.json'
 DENY_NETWORK = '''
 import runpy, sys
 
@@ -24,18 +26,18 @@ runpy.run_path(sys.argv[0], run_name='__main__')
 
 
 class ReplayTest(unittest.TestCase):
-    def replay(self, path):
+    def replay(self, path, case='llmrt-node-count'):
         return subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY),
-                               '--case', 'llmrt-node-count', '--evidence-file', str(path), '--tamper-checks'],
+                               '--case', case, '--evidence-file', str(path), '--tamper-checks'],
                               capture_output=True, text=True, timeout=30)
 
-    def check_bad_bundle(self, alter, message):
-        data = json.loads(BUNDLE.read_bytes())
+    def check_bad_bundle(self, alter, message, bundle=BUNDLE, case='llmrt-node-count'):
+        data = json.loads(bundle.read_bytes())
         alter(data['responses'])
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'modified.json'
             path.write_text(json.dumps(data), encoding='utf-8')
-            result = self.replay(path)
+            result = self.replay(path, case)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, '')
         self.assertIn(message, result.stderr)
@@ -53,6 +55,59 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(proof['creditType'], 'OPEN')
         self.assertEqual(len(proof['tamperChecksRejected']), 8)
         self.assertFalse(proof['consensusIndependentlyVerified'])
+
+    def test_hello_world_2_credit_is_replayable_offline(self):
+        result = self.replay(HELLO_WORLD_2, 'hello-world-2')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['taskId'], '47602b24-26d7-455f-9ec5-b1941645bcff')
+        self.assertEqual(proof['receiptId'], 'e8c98af7-7a86-43c5-acce-b766df6723c3')
+        self.assertEqual(proof['evidenceMode'], 'offline')
+        self.assertEqual(proof['marketplaceSignature'], 'verified with pinned published key from offline evidence')
+        self.assertEqual(proof['senderDebitAtomic'], '1000000000000')
+        self.assertEqual(proof['recipientCreditAtomic'], proof['senderDebitAtomic'])
+        self.assertEqual((proof['creditType'], proof['creditHeight']), ('OPEN', 1))
+        self.assertEqual(proof['nativeBlockHashesAndSignaturesVerified'], 3)
+        self.assertEqual(len(proof['tamperChecksRejected']), 8)
+        self.assertFalse(proof['consensusIndependentlyVerified'])
+
+    def test_hello_world_2_credit_timestamp_cannot_be_changed(self):
+        def change_open_timestamp(responses):
+            block, = [value['block'] for value in responses.values()
+                      if value.get('block', {}).get('type') == 'OPEN']
+            block['timestamp'] += 1
+        self.check_bad_bundle(change_open_timestamp, 'native block hash mismatch',
+                              HELLO_WORLD_2, 'hello-world-2')
+
+    def test_equal_amount_hello_world_3_cannot_stand_in_for_hello_world_2(self):
+        result = self.replay(HELLO_WORLD_3, 'hello-world-2')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('missing offline evidence', result.stderr)
+        self.assertNotIn('replay tried to use Python networking', result.stderr)
+
+    def test_hello_world_3_credit_is_replayable_offline(self):
+        result = self.replay(HELLO_WORLD_3, 'hello-world-3')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['taskId'], 'c0976786-3c64-42ff-ad93-fcc9ec4245f8')
+        self.assertEqual(proof['evidenceMode'], 'offline')
+        self.assertEqual(proof['marketplaceSignature'], 'verified with pinned published key from offline evidence')
+        self.assertEqual(proof['senderDebitAtomic'], '1000000000000')
+        self.assertEqual(proof['recipientCreditAtomic'], proof['senderDebitAtomic'])
+        self.assertEqual(proof['creditType'], 'OPEN')
+        self.assertEqual(proof['creditHeight'], 1)
+        self.assertEqual(proof['nativeBlockHashesAndSignaturesVerified'], 3)
+        self.assertEqual(len(proof['tamperChecksRejected']), 8)
+
+    def test_other_saved_task_cannot_stand_in_for_hello_world_3(self):
+        result = self.replay(BUNDLE, 'hello-world-3')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('missing offline evidence', result.stderr)
+        self.assertNotIn('replay tried to use Python networking', result.stderr)
 
     def test_missing_native_response_does_not_fall_back(self):
         def remove_open(responses):
