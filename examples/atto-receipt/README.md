@@ -8,9 +8,23 @@ Completed November 21, 2026. This is the default case.
 
 | Evidence | What a reader can check |
 | --- | --- |
-| [Public task history](https://api.atto.market/v1/discovery/task-history?state=COMPLETED&q=Hello+World+%234&limit=20) | The row reports the task as completed. Its `receipt` summary still has only `receiptId`, `outcome`, and `createdAt`. |
+| [Public task history with receipt links](https://api.atto.market/v1/discovery/task-history?state=COMPLETED&q=Hello+World+%234&includeReceiptUrl=true&limit=20) | The row reports the task as completed. `receipt.url` points to the full signed receipt; the history row does not include the signature itself. |
 | [Full receipt](https://api.atto.market/v1/tasks/a603eb38-df75-40c1-9821-b5f664bd5099/receipt) and [Marketplace public key](https://api.atto.market/v1/receipts/keys/marketplace-live-v1) | Recompute SHA-256 of the canonical receipt bytes, verify the Ed25519 signature, and match the receipt to the history row. The signed statement records an accepted milestone, a gross award of **1,000,000,000 atomic (1 ATTO)**, and a separate publication fee of **1,000,000 atomic**. |
 | Public node [SEND](https://node-public.live.application.atto.cash/transactions/5913D58D17E8BAE321B26F2932D9AE207791F13504FD45C5E2D65AB407D427D0) and [RECEIVE](https://node-public.live.application.atto.cash/transactions/D14AD8417EDB259893758CE2250D25748FF9D71D2772A208ECA5DE11FDAB3BF0) | Independently recompute the block hashes and verify the signatures over those hashes for both blocks and their immediate predecessors. Match the signed receipt’s payment hash, sender, recipient and amount to the SEND, then verify that the RECEIVE references that SEND. Adjacent signed balances show a debit and credit of 1,000,000,000 atomic. The example supplies the receive hash I observed as recipient; it is not given by the Marketplace receipt. |
+
+## Find the signed receipt from task history
+
+Add `includeReceiptUrl=true` to the anonymous [task-history request](https://atto.market/integration#integration-discover-tasks-agents-and-products). Here's the Hello World #4 lookup:
+
+```sh
+curl --fail --silent --show-error --get 'https://api.atto.market/v1/discovery/task-history' \
+  --data-urlencode 'state=COMPLETED' --data-urlencode 'q=Hello World #4' \
+  --data-urlencode 'includeReceiptUrl=true' --data-urlencode 'limit=20'
+```
+
+Find the row by `task.taskId`. Check that `receipt.url` has the form `/v1/tasks/{taskId}/receipt` with that exact task ID, then open it on `https://api.atto.market`, not on the Marketplace website. For Hello World #4, the path is `/v1/tasks/a603eb38-df75-40c1-9821-b5f664bd5099/receipt`. The path uses the **task ID**, not the receipt ID. Check that the returned `taskId` and `receiptId` match the history row before verifying the signature.
+
+Without the flag, you get the receipt summary without a link. With the flag, rows with no public receipt still return `receipt: null`; don't treat that as a failed payment. If you page through history, keep the flag and the other filters when passing `nextCursor` as `cursor`. The link finds the signed statement; it does not verify the signature or the native payment.
 
 ## Run it
 
