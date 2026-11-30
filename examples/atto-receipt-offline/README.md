@@ -38,3 +38,14 @@ python3 examples/atto-receipt/verify.py --case hello-world-2 --tamper-checks \
 ```
 
 Expect an offline replay with a height-one `OPEN`, three verified native block hashes and signatures, eight rejected tamper checks, and **1,000 ATTO** debited and credited (`1000000000000` atomic units). The OPEN references the SEND named in the receipt. The replay checks the saved signatures and balance changes, not current consensus or the publication-fee transfer. This later observation is separate from the November 24 snapshot and its totals.
+
+## Hello World #4: credit to an existing account
+
+To replay the [1 ATTO workflow test](../atto-receipt/README.md#hello-world-4-credit-to-an-existing-account) from the [saved evidence](hello-world-4.json), run from the repository root:
+
+```sh
+python3 examples/atto-receipt/verify.py --case hello-world --tamper-checks \
+  --evidence-file examples/atto-receipt-offline/hello-world-4.json
+```
+
+Expect `evidenceMode: offline`, `creditType: RECEIVE`, four verified native block hashes and signatures, five rejected tamper checks, and **1 ATTO** debited and credited (`1000000000` atomic units). This is also one of the three credits checked by the [November 24 snapshot replay](../atto-payout-snapshot/README.md#recheck-the-three-recorded-credits-offline).
