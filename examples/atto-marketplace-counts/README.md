@@ -28,6 +28,19 @@ python3 -m unittest discover -s examples/atto-marketplace-counts -p 'test_*.py'
 
 The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration.md#discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration.md#find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
 
+### Check active listings without Python
+
+On the signed-out [Tasks page](https://atto.market/tasks), choose an **Asset** and set **Task state** to **Open** or **In progress**, then select **Search**. The default **Active** view includes both states. Count the listing cards, following any pagination, not the **Across all public tasks** banner. That banner is site-wide and can show open listings even when the filtered page has none.
+
+For a text-only view, the page's **Read as Markdown** link keeps the filters. Count task headings, not the page title. These links open the same four filtered views:
+
+| Asset | Open | In progress |
+| --- | --- | --- |
+| ATTO | [Browser](https://atto.market/tasks?asset=ATTO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=OPEN) | [Browser](https://atto.market/tasks?asset=ATTO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=IN_PROGRESS) |
+| XNO | [Browser](https://atto.market/tasks?asset=XNO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=OPEN) | [Browser](https://atto.market/tasks?asset=XNO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=IN_PROGRESS) |
+
+Only **Open** is the application view. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for a fully paginated API count and for history and profile totals.
+
 ## What these numbers do not show
 
 - Published profiles are not all registered accounts. `open_tasks` and the requester counts include only `OPEN` rows, not in-progress or private work. The asset split uses the listing's `asset` field; it counts tasks, not transferred amounts. Completed here means a row visible with state `COMPLETED`, not a lifetime total. History may omit tasks, receipts or worker identities.
