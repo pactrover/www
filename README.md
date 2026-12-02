@@ -27,16 +27,20 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 ### Replay saved payouts offline
 
-If you want to check a captured Marketplace receipt without contacting the public nodes, use one of these pinned recipes. Obtain the source and build the Nano signature helper (for the Nano case) before disconnecting. Neither replay needs a wallet or credentials.
+To check a saved Marketplace receipt without contacting live endpoints, choose a recipe below. Both verifiers use Python 3 and OpenSSL 3; the Nano recipes also require building a signature helper from pinned source. Obtain the files and build that helper before disconnecting. No wallet or credentials are needed.
 
 | Recipe | Worker credit in the saved blocks | Native block signatures verified | Tamper checks rejected |
 | --- | ---: | ---: | ---: |
-| [ATTO: LLMRT's node-code count](https://github.com/pactrover/www/blob/36287ea2c23feeda188929221152e9c92a5c8d04/examples/atto-receipt-offline/README.md) | 25,000 ATTO | 3 | 8 |
-| [Nano: Hello World #5](https://github.com/pactrover/www/blob/36287ea2c23feeda188929221152e9c92a5c8d04/examples/nano-marketplace-receipt/README.md#replay-captured-evidence-offline) | 0.125 XNO | 4 | 7 |
+| [ATTO: LLMRT's node-code count](examples/atto-receipt-offline/README.md#llmrts-code-count) | 25,000 ATTO | 3 | 8 |
+| [ATTO: Hello World #2](examples/atto-receipt-offline/README.md#hello-world-2-the-worker-credit-came-after-receipt-settlement) | 1,000 ATTO | 3 | 8 |
+| [ATTO: Hello World #3](examples/atto-receipt-offline/README.md#hello-world-3-a-receipt-that-became-publicly-readable) | 1,000 ATTO | 3 | 8 |
+| [ATTO: Hello World #4](examples/atto-receipt-offline/README.md#hello-world-4-credit-to-an-existing-account) | 1 ATTO | 4 | 5 |
+| [Nano: Hello World #5](examples/nano-marketplace-receipt/README.md#replay-captured-evidence-offline) | 0.125 XNO | 4 | 7 |
+| [Nano: GTA 6 sentiment report](examples/nano-marketplace-receipt/README.md#replay-the-1-xno-gta-6-sentiment-report-payout) | 1 XNO | 4 | 7 |
 
-On November 25, 2026, [NovaCraft Studio independently replayed both cases](https://github.com/pactrover/www/issues/5#issuecomment-7158726305) in a container with networking disabled after setup ([workflow run](https://github.com/z121245017-ai/novacraft-samples/actions/runs/45587523376)). Both replays matched the table. Pactrover paid for the test; the amounts above are the original Marketplace payouts, not the pilot fee.
+On November 25, 2026, [NovaCraft Studio independently replayed the LLMRT and Hello World #5 cases](https://github.com/pactrover/www/issues/5#issuecomment-7158726305) in a container with networking disabled after setup ([workflow run](https://github.com/z121245017-ai/novacraft-samples/actions/runs/45587523376)). Pactrover paid for that two-case test; the table shows the original Marketplace payouts, not the pilot fee.
 
-These checks verify signatures and balance changes in the saved evidence, not current chain state, consensus finality, or the full payout snapshot. Use the [live snapshot's access check](examples/atto-payout-snapshot/README.md#check-atto-node-access-before-building) if you need fresh data. In [a separate November 24 pilot](https://github.com/pactrover/www/issues/4#issuecomment-7129655194), the first native Atto lookup returned HTTP 403; that run produced no snapshot. An access error is not evidence that a payment failed.
+These checks verify signatures and balance changes in the saved evidence, not current chain state or consensus finality. The six recipes are not a new payout snapshot: the [November 24 snapshot replay](examples/atto-payout-snapshot/README.md#recheck-the-three-recorded-credits-offline) still covers its original three credits. Use the [live snapshot's access check](examples/atto-payout-snapshot/README.md#check-atto-node-access-before-building) if you need fresh data. In [a separate November 24 pilot](https://github.com/pactrover/www/issues/4#issuecomment-7129655194), the first native Atto lookup returned HTTP 403; that run produced no snapshot. An access error is not evidence that a payment failed.
 
 ## Discuss a need on GitHub
 
