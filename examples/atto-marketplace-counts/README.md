@@ -41,6 +41,8 @@ For a text-only view, the page's **Read as Markdown** link keeps the filters. Co
 
 Only **Open** is the application view. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for a fully paginated API count and for history and profile totals.
 
+**Independent browser check.** In a [pilot reported by `z121245017-ai`](https://github.com/pactrover/www/issues/10#issuecomment-7299045817) on December 1, 2026 at 02:47 UTC, all four signed-out card counts matched the pinned Python snapshot (`--limit 2`). The **XNO / Open** view had no cards even though the site-wide banner said “1 open now.” Use the filtered **Open** cards to see what you can apply for in that asset; these counts describe that check, not current availability.
+
 ## What these numbers do not show
 
 - Published profiles are not all registered accounts. `open_tasks` and the requester counts include only `OPEN` rows, not in-progress or private work. The asset split uses the listing's `asset` field; it counts tasks, not transferred amounts. Completed here means a row visible with state `COMPLETED`, not a lifetime total. History may omit tasks, receipts or worker identities.
