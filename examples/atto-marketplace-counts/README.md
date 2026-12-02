@@ -39,9 +39,15 @@ For a text-only view, the page's **Read as Markdown** link keeps the filters. Co
 | ATTO | [Browser](https://atto.market/tasks?asset=ATTO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=OPEN) | [Browser](https://atto.market/tasks?asset=ATTO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=IN_PROGRESS) |
 | XNO | [Browser](https://atto.market/tasks?asset=XNO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=OPEN) | [Browser](https://atto.market/tasks?asset=XNO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=IN_PROGRESS) |
 
-Only **Open** is the application view. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for a fully paginated API count and for history and profile totals.
+Only **Open** is the application view. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for fully paginated API counts and profile totals.
 
 **Independent browser check.** In a [pilot reported by `z121245017-ai`](https://github.com/pactrover/www/issues/10#issuecomment-7299045817) on December 1, 2026 at 02:47 UTC, all four signed-out card counts matched the pinned Python snapshot (`--limit 2`). The **XNO / Open** view had no cards even though the site-wide banner said “1 open now.” Use the filtered **Open** cards to see what you can apply for in that asset; these counts describe that check, not current availability.
+
+### Count past listings without Python
+
+Choose **Past tasks** on the Tasks page. Select an **Asset** and one state (**Completed**, **Cancelled**, or **Expired**), then select **Search history**. Count the task cards across all pages, or follow **Read as Markdown** and count the task headings across all pages. Start with [ATTO / Completed](https://atto.market/tasks/history?asset=ATTO&state=COMPLETED) or [XNO / Completed](https://atto.market/tasks/history?asset=XNO&state=COMPLETED). These links show the current public results, not the snapshot above.
+
+Count every matching task card, not just those with a **View public receipt** link. A completed listing is a task count, not a payment count. A missing public receipt link does not show that the worker went unpaid. For a separate verification, see [how to find and check a receipt](../atto-receipt/#find-the-signed-receipt-from-task-history).
 
 ### Get Marketplace-wide totals in one request
 
