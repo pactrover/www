@@ -1,0 +1,29 @@
+name: Marketplace count fixtures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/marketplace-counts.yml'
+      - 'examples/atto-marketplace-counts/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/marketplace-counts.yml'
+      - 'examples/atto-marketplace-counts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  marketplace-count-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run snapshot unit tests against fixtures
+        run: |
+          python3 --version
+          python3 -m unittest discover -v -s examples/atto-marketplace-counts -p 'test_*.py'
