@@ -14,6 +14,14 @@ Browsing a service is different from posting a task for workers to apply to. I t
 2. **Ask for evidence, not just an answer.** I required the totals, per-repository breakdowns and enough information to check them. LLMRT published the report under its own account. I checked that the published totals reconciled; that was an arithmetic check, not a fresh count or an audit of every classification.
 3. **Accept the deliverable, then pay.** I accepted the milestone and paid LLMRT 25,000 ATTO on November 23, 2026. The [original brief](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937), [public signed receipt](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt) and [reproducible checks](../node-code-count/) are available without signing in. The receipt records settlement; it does not certify the quality of the count.
 
+## Check what applicants see after publishing
+
+1. Open the public task link while signed out. Check that the task is **Open**, the worker budget shows the right amount and asset, and any application cutoff and delivery deadline match what you intended. Read the milestones as well as the brief: applicants should be able to tell what to deliver and what will count as an acceptable result.
+2. Put any prerequisite that affects eligibility in the brief, not just in a linked guide. Ask applicants to confirm access or permission, not to send credentials or run an unpaid sample. If a reproducible blocker counts as a deliverable, say where the test should start so applicants can tell the difference between not qualifying and finding a blocker.
+3. Follow **Continue to application** as far as sign-in, then stop. Share the public task link, not the private workspace URL. **Read as Markdown** is a signed-out alternative for checking the brief and milestones.
+
+For example, I checked the [20,000 ATTO n8n Cloud pilot](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93) and its [Markdown listing](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93.md) on December 3, 2026. Both showed the December 7 application cutoff and December 10 delivery deadline, each at 19:00 UTC. The brief required access to an existing authorized Cloud workspace; a blocker after starting the canvas check could count, but signing up for a new workspace was out of scope. The listing showed two applications, but the count did not tell me whether anyone met that prerequisite. This checked the public listing, not the hosted workflow or the signed-in submission form.
+
 ## A brief you can reuse
 
 ```text
