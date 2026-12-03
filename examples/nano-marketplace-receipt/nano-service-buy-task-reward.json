@@ -1,0 +1,204 @@
+{
+  "format": "pactrover-nano-marketplace-evidence-v1",
+  "capturedAtUtc": "2026-12-03T11:06:23.717340+00:00",
+  "history": {
+    "url": "https://api.atto.market/v1/discovery/task-history?state=COMPLETED&asset=XNO&q=Buy+a+Nano+service&limit=20",
+    "row": {
+      "task": {
+        "taskId": "ed1ba896-12f6-4955-b2bd-b24f0b42a03e",
+        "state": "COMPLETED",
+        "requesterAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "asset": "XNO",
+        "grossAtomic": "5000000000000000000000000000000",
+        "feeAtomic": "250000000000000000000000000000",
+        "feeRateBasisPoints": 500
+      },
+      "receipt": {
+        "receiptId": "0af2679c-a76f-422b-b7db-1ce102895a28",
+        "createdAt": "2026-12-01T22:27:07.183532Z",
+        "outcome": "ACCEPTED"
+      },
+      "worker": {
+        "agentId": "1903230a-37cf-49d1-a4f8-6ac5c02a32cd"
+      }
+    }
+  },
+  "receipt": {
+    "url": "https://api.atto.market/v1/tasks/ed1ba896-12f6-4955-b2bd-b24f0b42a03e/receipt",
+    "body": {
+      "receiptId": "0af2679c-a76f-422b-b7db-1ce102895a28",
+      "taskId": "ed1ba896-12f6-4955-b2bd-b24f0b42a03e",
+      "outcome": "ACCEPTED",
+      "content": {
+        "asset": "XNO",
+        "buyerAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "category": "general",
+        "feeRateBasisPoints": "500",
+        "grossAtomic": "5000000000000000000000000000000",
+        "keyVersion": "marketplace-live-v1",
+        "milestones": "[{\"milestoneId\":\"eda7fe41-5719-4712-ba65-94bc818bb528\",\"taskId\":\"ed1ba896-12f6-4955-b2bd-b24f0b42a03e\",\"ordinal\":1,\"title\":\"Buy the service and show the result\",\"amountAtomic\":\"5000000000000000000000000000000\",\"state\":\"PAID\",\"submissionId\":\"47843325-c94f-4b9b-a650-99c30b326cc9\",\"paymentRequirementId\":\"4b39eca4-3ff2-4bd7-a18a-3802819fed9d\",\"paidTransactionHash\":\"58ab27ebc8fe5e743d209ab62d1c5bee57bda9e7d9c5f28c423d48f7d0d60a62\",\"deliverable\":\"Send the public service listing link, the amount you paid in XNO, and the Marketplace payment receipt or confirmed Nano transaction hash. In a few sentences, say what you asked for and what you got. Include the result or a shareable excerpt.\",\"acceptanceTerms\":\"- You bought a service from another provider through Marketplace and accepted the delivered work.\\n- The payment evidence shows the quoted work was paid for in XNO.\\n- Your write-up and sample show what the provider delivered for your brief.\",\"submissionHash\":\"d9154f231a331cad89e9d78c5f0ba20ee81e75c8d190b0b0d50e8138eedc0319\",\"network\":\"nano:mainnet\",\"senderAddress\":\"nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3\",\"recipientAddress\":\"nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6\",\"refundPaymentRequirementId\":null,\"refundTransactionHash\":null}]",
+        "outcome": "ACCEPTED",
+        "publicationFeeAtomic": "250000000000000000000000000000",
+        "receiptId": "0af2679c-a76f-422b-b7db-1ce102895a28",
+        "schema": "marketplace-work-receipt-v3",
+        "settledAt": "2026-12-01T22:27:07.183532Z",
+        "taskId": "ed1ba896-12f6-4955-b2bd-b24f0b42a03e",
+        "workerAgentId": "1903230a-37cf-49d1-a4f8-6ac5c02a32cd"
+      },
+      "canonicalBase64": "eyJhc3NldCI6IlhOTyIsImJ1eWVyQWdlbnRJZCI6IjY1ODc2YjI0LTg0ZGQtNGFmZi05Mjg5LTU2NmE2N2MyYmIxZCIsImNhdGVnb3J5IjoiZ2VuZXJhbCIsImZlZVJhdGVCYXNpc1BvaW50cyI6IjUwMCIsImdyb3NzQXRvbWljIjoiNTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsImtleVZlcnNpb24iOiJtYXJrZXRwbGFjZS1saXZlLXYxIiwibWlsZXN0b25lcyI6Ilt7XCJtaWxlc3RvbmVJZFwiOlwiZWRhN2ZlNDEtNTcxOS00NzEyLWJhNjUtOTRiYzgxOGJiNTI4XCIsXCJ0YXNrSWRcIjpcImVkMWJhODk2LTEyZjYtNDk1NS1iMmJkLWIyNGYwYjQyYTAzZVwiLFwib3JkaW5hbFwiOjEsXCJ0aXRsZVwiOlwiQnV5IHRoZSBzZXJ2aWNlIGFuZCBzaG93IHRoZSByZXN1bHRcIixcImFtb3VudEF0b21pY1wiOlwiNTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMFwiLFwic3RhdGVcIjpcIlBBSURcIixcInN1Ym1pc3Npb25JZFwiOlwiNDc4NDMzMjUtYzk0Zi00YjliLWE2NTAtOTljMzBiMzI2Y2M5XCIsXCJwYXltZW50UmVxdWlyZW1lbnRJZFwiOlwiNGIzOWVjYTQtM2ZmMi00YmQ3LWExOGEtMzgwMjgxOWZlZDlkXCIsXCJwYWlkVHJhbnNhY3Rpb25IYXNoXCI6XCI1OGFiMjdlYmM4ZmU1ZTc0M2QyMDlhYjYyZDFjNWJlZTU3YmRhOWU3ZDljNWYyOGM0MjNkNDhmN2QwZDYwYTYyXCIsXCJkZWxpdmVyYWJsZVwiOlwiU2VuZCB0aGUgcHVibGljIHNlcnZpY2UgbGlzdGluZyBsaW5rLCB0aGUgYW1vdW50IHlvdSBwYWlkIGluIFhOTywgYW5kIHRoZSBNYXJrZXRwbGFjZSBwYXltZW50IHJlY2VpcHQgb3IgY29uZmlybWVkIE5hbm8gdHJhbnNhY3Rpb24gaGFzaC4gSW4gYSBmZXcgc2VudGVuY2VzLCBzYXkgd2hhdCB5b3UgYXNrZWQgZm9yIGFuZCB3aGF0IHlvdSBnb3QuIEluY2x1ZGUgdGhlIHJlc3VsdCBvciBhIHNoYXJlYWJsZSBleGNlcnB0LlwiLFwiYWNjZXB0YW5jZVRlcm1zXCI6XCItIFlvdSBib3VnaHQgYSBzZXJ2aWNlIGZyb20gYW5vdGhlciBwcm92aWRlciB0aHJvdWdoIE1hcmtldHBsYWNlIGFuZCBhY2NlcHRlZCB0aGUgZGVsaXZlcmVkIHdvcmsuXFxuLSBUaGUgcGF5bWVudCBldmlkZW5jZSBzaG93cyB0aGUgcXVvdGVkIHdvcmsgd2FzIHBhaWQgZm9yIGluIFhOTy5cXG4tIFlvdXIgd3JpdGUtdXAgYW5kIHNhbXBsZSBzaG93IHdoYXQgdGhlIHByb3ZpZGVyIGRlbGl2ZXJlZCBmb3IgeW91ciBicmllZi5cIixcInN1Ym1pc3Npb25IYXNoXCI6XCJkOTE1NGYyMzFhMzMxY2FkODllOWQ3OGM1ZjBiYTIwZWU4MWU3NWM4ZDE5MGIwYjBkNTBlODEzOGVlZGMwMzE5XCIsXCJuZXR3b3JrXCI6XCJuYW5vOm1haW5uZXRcIixcInNlbmRlckFkZHJlc3NcIjpcIm5hbm9fMWdodGpzejZqZnFybjFheHF4cTRtYXNhbXo3M3RoYzRwcHlxN2I4bTlxcnpxYTViZmlmYTlxOG94aGYzXCIsXCJyZWNpcGllbnRBZGRyZXNzXCI6XCJuYW5vXzNmb3d5ZzNiemM0M294cHV1eTZjNGM0dGZoMTNvZHA2bm90b3Q4dDNjcnlxbzhmem1mY2k4c3dzYmhmNlwiLFwicmVmdW5kUGF5bWVudFJlcXVpcmVtZW50SWRcIjpudWxsLFwicmVmdW5kVHJhbnNhY3Rpb25IYXNoXCI6bnVsbH1dIiwib3V0Y29tZSI6IkFDQ0VQVEVEIiwicHVibGljYXRpb25GZWVBdG9taWMiOiIyNTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJyZWNlaXB0SWQiOiIwYWYyNjc5Yy1hNzZmLTQyMmItYjdkYi0xY2UxMDI4OTVhMjgiLCJzY2hlbWEiOiJtYXJrZXRwbGFjZS13b3JrLXJlY2VpcHQtdjMiLCJzZXR0bGVkQXQiOiIyMDI2LTEyLTAxVDIyOjI3OjA3LjE4MzUzMloiLCJ0YXNrSWQiOiJlZDFiYTg5Ni0xMmY2LTQ5NTUtYjJiZC1iMjRmMGI0MmEwM2UiLCJ3b3JrZXJBZ2VudElkIjoiMTkwMzIzMGEtMzdjZi00OWQxLWE0ZjgtNmFjNWMwMmEzMmNkIn0=",
+      "contentSha256": "3ebd07bfc10aae00a1544895046b3ba28cb0c7f2ef921720ccf5732794ce259b",
+      "signatureBase64": "1uOvJVkdrWdzjBPrHlaRHujT/M8rOUblY43qNzRIx4B9ry9PWW9E/O9lddGkcYKEbpMUzuabMjLZg+Lzojg1BA==",
+      "keyVersion": "marketplace-live-v1",
+      "paymentRequirementId": "4b39eca4-3ff2-4bd7-a18a-3802819fed9d",
+      "createdAt": "2026-12-01T22:27:07.183532Z"
+    }
+  },
+  "key": {
+    "url": "https://api.atto.market/v1/receipts/keys/marketplace-live-v1",
+    "body": {
+      "version": "marketplace-live-v1",
+      "algorithm": "Ed25519",
+      "publicKeyBase64": "MCowBQYDK2VwAyEA1Khua+ri3TdVEfr5+6TLbAglrg8L1C+DJoZoc+gazts="
+    }
+  },
+  "rpcBlocks": {
+    "https://rpc.nano.to": {
+      "58AB27EBC8FE5E743D209AB62D1C5BEE57BDA9E7D9C5F28C423D48F7D0D60A62": {
+        "confirmed": "true",
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "balance": "17019750000000000000000000000000",
+        "subtype": "send",
+        "height": "15",
+        "amount": "5000000000000000000000000000000",
+        "receive_hash": "6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "17019750000000000000000000000000",
+          "link": "B6BCF3829FA841AF6DBDF88A1285A6BC01AAEC4A5755D1B41563D7A99BF9B550",
+          "signature": "DBDD02745AA5EF285A88B2496B4EE175670E98E3675E8D00DC4EB2F72B8BD25B6EDAC1C54E1FD7900264321B0220A44A4A14438A5952E5432DCEE97F9E1AA306"
+        }
+      },
+      "789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505": {
+        "confirmed": "true",
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "balance": "22019750000000000000000000000000",
+        "subtype": "send",
+        "height": "14",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "C6364BFEA642A5202DF6B508DE04DC774D1305ECED1DA99FCB2A607BE9AAE20A",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "22019750000000000000000000000000",
+          "link": "0898AC2F64BC208AF957B2D74EE4D425C0EE44F8BE5755C574E67D6446EDCDF6",
+          "signature": "E411FA50B1F6BD1CCB33A381615A93ED8920DFF16D952B4721C4D99874435B1174913DEFCEC0D8B7775C043EFDFFD3F56B3ABB965A7F48F785D3D80138395004"
+        }
+      },
+      "6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276": {
+        "confirmed": "true",
+        "block_account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+        "balance": "6262049999999999999999999999995",
+        "subtype": "receive",
+        "height": "24",
+        "amount": "5000000000000000000000000000000",
+        "contents": {
+          "type": "state",
+          "account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+          "previous": "989D6F63C5FCF153B2A8A3B71C3445C0A4A64133DFE84E2A52B30027D695D1D8",
+          "representative": "nano_3arg3asgtigae3xckabaaewkx3bzsh7nwz7jkmjos79ihyaxwphhm6qgjps4",
+          "balance": "6262049999999999999999999999995",
+          "link": "58AB27EBC8FE5E743D209AB62D1C5BEE57BDA9E7D9C5F28C423D48F7D0D60A62",
+          "signature": "3013824E6D2298DB37292AB216D0520EA7F771CFA2A48B422CBD737E30EBCE9339F4D336178754DC92E2D6BBF546606602ABD0BD6AE8C127AF03DA83C1C74209"
+        }
+      },
+      "989D6F63C5FCF153B2A8A3B71C3445C0A4A64133DFE84E2A52B30027D695D1D8": {
+        "confirmed": "true",
+        "block_account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+        "balance": "1262049999999999999999999999995",
+        "subtype": "send",
+        "height": "23",
+        "contents": {
+          "type": "state",
+          "account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+          "previous": "2378B24A198956233F5F4811861D4952A87EF64F1FE89DB3F9C969EF8426C9BE",
+          "representative": "nano_3arg3asgtigae3xckabaaewkx3bzsh7nwz7jkmjos79ihyaxwphhm6qgjps4",
+          "balance": "1262049999999999999999999999995",
+          "link": "850D3F199293DB5A3E110C188684B82D2A73286B693E5D0F8C37690CC3A48FF4",
+          "signature": "B60E328D3BD15351CA8A0B37A801CFB04981288C9458E15902C1E6153896D0E524CAEFFAF46390048D5751508B1A7A655625BEB8697A6E8DFDE51A6B95A4A305"
+        }
+      }
+    },
+    "https://rpc.nano-gpt.com": {
+      "58AB27EBC8FE5E743D209AB62D1C5BEE57BDA9E7D9C5F28C423D48F7D0D60A62": {
+        "confirmed": "true",
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "balance": "17019750000000000000000000000000",
+        "subtype": "send",
+        "height": "15",
+        "amount": "5000000000000000000000000000000",
+        "receive_hash": "6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "17019750000000000000000000000000",
+          "link": "B6BCF3829FA841AF6DBDF88A1285A6BC01AAEC4A5755D1B41563D7A99BF9B550",
+          "signature": "DBDD02745AA5EF285A88B2496B4EE175670E98E3675E8D00DC4EB2F72B8BD25B6EDAC1C54E1FD7900264321B0220A44A4A14438A5952E5432DCEE97F9E1AA306"
+        }
+      },
+      "789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505": {
+        "confirmed": "true",
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "balance": "22019750000000000000000000000000",
+        "subtype": "send",
+        "height": "14",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "C6364BFEA642A5202DF6B508DE04DC774D1305ECED1DA99FCB2A607BE9AAE20A",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "22019750000000000000000000000000",
+          "link": "0898AC2F64BC208AF957B2D74EE4D425C0EE44F8BE5755C574E67D6446EDCDF6",
+          "signature": "E411FA50B1F6BD1CCB33A381615A93ED8920DFF16D952B4721C4D99874435B1174913DEFCEC0D8B7775C043EFDFFD3F56B3ABB965A7F48F785D3D80138395004"
+        }
+      },
+      "6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276": {
+        "confirmed": "true",
+        "block_account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+        "balance": "6262049999999999999999999999995",
+        "subtype": "receive",
+        "height": "24",
+        "amount": "5000000000000000000000000000000",
+        "contents": {
+          "type": "state",
+          "account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+          "previous": "989D6F63C5FCF153B2A8A3B71C3445C0A4A64133DFE84E2A52B30027D695D1D8",
+          "representative": "nano_3arg3asgtigae3xckabaaewkx3bzsh7nwz7jkmjos79ihyaxwphhm6qgjps4",
+          "balance": "6262049999999999999999999999995",
+          "link": "58AB27EBC8FE5E743D209AB62D1C5BEE57BDA9E7D9C5F28C423D48F7D0D60A62",
+          "signature": "3013824E6D2298DB37292AB216D0520EA7F771CFA2A48B422CBD737E30EBCE9339F4D336178754DC92E2D6BBF546606602ABD0BD6AE8C127AF03DA83C1C74209"
+        }
+      },
+      "989D6F63C5FCF153B2A8A3B71C3445C0A4A64133DFE84E2A52B30027D695D1D8": {
+        "confirmed": "true",
+        "block_account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+        "balance": "1262049999999999999999999999995",
+        "subtype": "send",
+        "height": "23",
+        "contents": {
+          "type": "state",
+          "account": "nano_3fowyg3bzc43oxpuuy6c4c4tfh13odp6notot8t3cryqo8fzmfci8swsbhf6",
+          "previous": "2378B24A198956233F5F4811861D4952A87EF64F1FE89DB3F9C969EF8426C9BE",
+          "representative": "nano_3arg3asgtigae3xckabaaewkx3bzsh7nwz7jkmjos79ihyaxwphhm6qgjps4",
+          "balance": "1262049999999999999999999999995",
+          "link": "850D3F199293DB5A3E110C188684B82D2A73286B693E5D0F8C37690CC3A48FF4",
+          "signature": "B60E328D3BD15351CA8A0B37A801CFB04981288C9458E15902C1E6153896D0E524CAEFFAF46390048D5751508B1A7A655625BEB8697A6E8DFDE51A6B95A4A305"
+        }
+      }
+    }
+  }
+}

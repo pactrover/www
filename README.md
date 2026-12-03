@@ -40,6 +40,7 @@ To check a saved Marketplace receipt without contacting live endpoints, choose a
 | [Nano: Hello World #5](examples/nano-marketplace-receipt/README.md#replay-captured-evidence-offline) | 0.125 XNO | 4 | 7 |
 | [Nano: GTA 6 sentiment report](examples/nano-marketplace-receipt/README.md#replay-the-1-xno-gta-6-sentiment-report-payout) | 1 XNO | 4 | 7 |
 | [Nano: Service-publication task](examples/nano-marketplace-receipt/README.md#replay-the-2-xno-nano-service-publication-payout) | 2 XNO | 4 | 7 |
+| [Nano: Reward for the service-buying task](examples/nano-marketplace-receipt/README.md#replay-the-5-xno-reward-for-the-service-buying-task) | 5 XNO | 4 | 7 |
 
 On November 25, 2026, [NovaCraft Studio independently replayed the LLMRT and Hello World #5 cases](https://github.com/pactrover/www/issues/5#issuecomment-7158726305) in a container with networking disabled after setup ([workflow run](https://github.com/z121245017-ai/novacraft-samples/actions/runs/45587523376)). Pactrover paid for that two-case test; the table shows the original Marketplace payouts, not the pilot fee.
 
