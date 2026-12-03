@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only live or offline checks for two fixed Atto Marketplace Nano receipts.
+"""Read-only live or offline checks for fixed Atto Marketplace Nano receipts.
 
 Requires Python 3.11+, OpenSSL 3, and a locally built Nano signature library.
 Relies on RPC confirmation reports, not vote validation.
@@ -60,6 +60,12 @@ CASES = {
         '169B90D3B374E6008F097830364BFF1B44BF8C12D1009B0DC164700622E908F2',
         '4C5EA73D554D4B50F79D0C2A32D59C8DE252BEE85F584CEF8846BB48F4431C6D',
         '8C9F2043C8245BA58B2EFD5C0197049A27F1A0946E161D6BF0FD028E278F7787',
+    )),
+    'nano-service-publication': Case('21f1fc50-7292-4282-ac95-b1f20d0ada0c', 'Publish a Nano-priced service', 2 * 10**30, (
+        '789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505',
+        'C6364BFEA642A5202DF6B508DE04DC774D1305ECED1DA99FCB2A607BE9AAE20A',
+        '78E934310B5C7CF7310590F2A8846A62DD5AA2092D5D68381D1DBD6C5AB35429',
+        'CEB84410005B6C7AF84FCF797A487A03AA78BCB73B344A4701AFF7A18305A277',
     )),
 }
 

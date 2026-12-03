@@ -13,6 +13,8 @@ VERIFY = HERE / 'verify.py'
 BUNDLE = HERE / 'hello-world-5.json'
 REPORT_BUNDLE = HERE / 'gta6-sentiment-report.json'
 REPORT_CASE = 'gta6-sentiment-report'
+PUBLICATION_BUNDLE = HERE / 'nano-service-publication.json'
+PUBLICATION_CASE = 'nano-service-publication'
 SECOND_RPC = 'https://rpc.nano-gpt.com'
 SEND_HASH = '46A52556441A42270EFFF7FFA7829A0A3A92AC41305199DE3AF8C5A8E65F1780'
 BLOCKED = 'offline replay attempted Python networking'
@@ -112,8 +114,30 @@ class ReplayTest(unittest.TestCase):
         self.assertIs(proof['representativeVotesChecked'], False)
         self.assertEqual(len(proof['negativeChecks']), 7)
 
+    def test_publication_receipt_and_native_credit(self):
+        result = self.replay(PUBLICATION_BUNDLE, '--case', PUBLICATION_CASE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['evidenceMode'], 'offline')
+        self.assertEqual(proof['receiptId'], '1ae61480-5795-41e0-b0cb-7612fa59a3af')
+        self.assertEqual(proof['marketplaceSettledAt'], '2026-11-28T06:11:36.018592Z')
+        self.assertIs(proof['marketplaceSignatureVerified'], True)
+        self.assertEqual(proof['sendHash'], '789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505')
+        self.assertEqual(proof['receiveHash'], '78E934310B5C7CF7310590F2A8846A62DD5AA2092D5D68381D1DBD6C5AB35429')
+        self.assertEqual(proof['workerCreditRaw'], '2000000000000000000000000000000')
+        self.assertEqual(proof['senderDebitRaw'], proof['workerCreditRaw'])
+        self.assertEqual(proof['workerCreditXNO'], '2')
+        self.assertEqual(proof['stateBlockHashesRecomputed'], 4)
+        self.assertEqual(proof['nativeSignaturesVerified'], 4)
+        self.assertIs(proof['confirmedReported'], True)
+        self.assertIs(proof['representativeVotesChecked'], False)
+        self.assertEqual(len(proof['negativeChecks']), 7)
+
     def test_bundles_cannot_be_swapped_between_cases(self):
-        for bundle, args in ((BUNDLE, ('--case', REPORT_CASE)), (REPORT_BUNDLE, ())):
+        swaps = ((BUNDLE, ('--case', REPORT_CASE)), (REPORT_BUNDLE, ()),
+                 (PUBLICATION_BUNDLE, ()), (BUNDLE, ('--case', PUBLICATION_CASE)))
+        for bundle, args in swaps:
             with self.subTest(bundle=bundle.name):
                 result = self.replay(bundle, *args)
                 self.assertNotEqual(result.returncode, 0)
