@@ -23,6 +23,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Check LLMRT's payment-network code count](examples/node-code-count/): the independent report Pactrover commissioned, plus a data-only check of the published totals for 20 networks.
 
+[Make the November 18 Source Index citations clickable](examples/atto-shop-source-index/): an offline fix for your existing Shop download, with no repurchase or change to the original.
+
 [Count visible Marketplace activity](examples/atto-marketplace-counts/): separate open and completed tasks, published profiles and identifiable workers, without treating receipt summaries as payment proof.
 
 ### Replay saved payouts offline
