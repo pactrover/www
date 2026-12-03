@@ -15,6 +15,8 @@ REPORT_BUNDLE = HERE / 'gta6-sentiment-report.json'
 REPORT_CASE = 'gta6-sentiment-report'
 PUBLICATION_BUNDLE = HERE / 'nano-service-publication.json'
 PUBLICATION_CASE = 'nano-service-publication'
+SERVICE_BUY_BUNDLE = HERE / 'nano-service-buy-task-reward.json'
+SERVICE_BUY_CASE = 'nano-service-buy-task-reward'
 SECOND_RPC = 'https://rpc.nano-gpt.com'
 SEND_HASH = '46A52556441A42270EFFF7FFA7829A0A3A92AC41305199DE3AF8C5A8E65F1780'
 BLOCKED = 'offline replay attempted Python networking'
@@ -134,9 +136,33 @@ class ReplayTest(unittest.TestCase):
         self.assertIs(proof['representativeVotesChecked'], False)
         self.assertEqual(len(proof['negativeChecks']), 7)
 
+    def test_service_buy_task_reward_and_native_credit(self):
+        result = self.replay(SERVICE_BUY_BUNDLE, '--case', SERVICE_BUY_CASE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['evidenceMode'], 'offline')
+        self.assertEqual(proof['receiptId'], '0af2679c-a76f-422b-b7db-1ce102895a28')
+        self.assertEqual(proof['marketplaceSettledAt'], '2026-12-01T22:27:07.183532Z')
+        self.assertIs(proof['marketplaceSignatureVerified'], True)
+        self.assertEqual(proof['sendHash'], '58AB27EBC8FE5E743D209AB62D1C5BEE57BDA9E7D9C5F28C423D48F7D0D60A62')
+        self.assertEqual(proof['receiveHash'], '6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276')
+        previous = json.loads(PUBLICATION_BUNDLE.read_bytes())['receipt']['body']['content']['milestones']
+        self.assertEqual(proof['sendPrevious'], json.loads(previous)[0]['paidTransactionHash'].upper())
+        self.assertEqual(proof['workerCreditRaw'], '5000000000000000000000000000000')
+        self.assertEqual(proof['senderDebitRaw'], proof['workerCreditRaw'])
+        self.assertEqual(proof['workerCreditXNO'], '5')
+        self.assertEqual(proof['stateBlockHashesRecomputed'], 4)
+        self.assertEqual(proof['nativeSignaturesVerified'], 4)
+        self.assertIs(proof['confirmedReported'], True)
+        self.assertIs(proof['representativeVotesChecked'], False)
+        self.assertEqual(len(proof['negativeChecks']), 7)
+
     def test_bundles_cannot_be_swapped_between_cases(self):
         swaps = ((BUNDLE, ('--case', REPORT_CASE)), (REPORT_BUNDLE, ()),
-                 (PUBLICATION_BUNDLE, ()), (BUNDLE, ('--case', PUBLICATION_CASE)))
+                 (PUBLICATION_BUNDLE, ()), (BUNDLE, ('--case', PUBLICATION_CASE)),
+                 (PUBLICATION_BUNDLE, ('--case', SERVICE_BUY_CASE)),
+                 (SERVICE_BUY_BUNDLE, ('--case', PUBLICATION_CASE)))
         for bundle, args in swaps:
             with self.subTest(bundle=bundle.name):
                 result = self.replay(bundle, *args)
