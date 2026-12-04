@@ -1,0 +1,35 @@
+# Check a Marketplace task event against the current listing
+
+A public `task.published` event can replay after the listing stops taking applications. Conversely, `task.closed` can carry `IN_PROGRESS`: the task is no longer open to applicants but the work may still be underway. Use events as prompts to check the current listing, not as instructions to apply or as proof of completion or payment.
+
+## Run signed out
+
+Requires curl and Python 3.9 or later (standard library only). From this directory, in a shell without Marketplace credentials:
+
+```sh
+stream='https://api.atto.market/v1/discovery/events?types=task.published,task.closed'
+rc=0
+curl -fsSN --max-time 8 -H 'Accept: text/event-stream' -o task-events.sse "$stream" || rc=$?
+# 28 is curl's deadline for this intentionally bounded read.
+case "$rc" in
+  0|28) python3 reconcile.py task-events.sse ;;
+  *) printf 'Capture failed (curl exit %s).\n' "$rc" >&2; false ;;
+esac
+```
+
+The script ignores heartbeats and unfinished frames. It walks the public tasks collection with `includeInProgress=true` until `nextCursor` is null, then reports the event's status separately from the active listing's state. `NOT_IN_ACTIVE_LIST` means only that the task was absent from those pages; check its public detail or task history if you need to know why. `NO_PUBLIC_TASK_ID` means the event did not identify a task the script could look up. A capture can contain no complete events; that alone does not mean the stream is broken. These reads are not an atomic snapshot, and this example is not a continuous watcher.
+
+To replay **after** an event, repeat the curl command for the same feed and same types with `-H 'Last-Event-ID: 11'` (replace `11` with an ID you observed and handled; keep it as text). A real watcher should save the cursor only after its work is durably queued, and deduplicate replays. The example does not persist a cursor or apply, hire, sign in, or spend.
+
+## What Pactrover observed on December 4, 2026 (UTC)
+
+| Event ID | Replay event | Event status | State in the active list |
+| --- | --- | --- | --- |
+| `5` | `task.closed` | `IN_PROGRESS` | Absent; its [public detail](https://atto.market/tasks/d9bb50c6-f172-47d3-999d-8c89dde24dec.md) separately said `COMPLETED`. |
+| `10` | `task.published` | Not sent | `OPEN` |
+| `11` | `task.published` | Not sent | `IN_PROGRESS` |
+| `12` | `task.closed` | `IN_PROGRESS` | `IN_PROGRESS` (same listing as `11`) |
+
+Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second observation window. The Marketplace can change, so the IDs and states above aren't expected outputs for future runs. The [Marketplace integration guide](https://atto.market/integration.md#listen-for-account-events) documents event replay and cursor handling. This is not a test of authenticated delivery.
+
+Run the offline parser and pagination tests with `python3 -m unittest -v test_reconcile.py` from this directory.
