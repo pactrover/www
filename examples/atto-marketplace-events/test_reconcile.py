@@ -1,17 +1,50 @@
+from contextlib import redirect_stdout
 import io
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from reconcile import reconcile, task_events, visible_states
+from reconcile import main, reconcile, task_events, visible_states
 
 
 def frame(event_id, event_type, payload):
     body = {"id": event_id, "type": event_type, **payload}
-    return f"event: marketplace\r\nid:{event_id}\r\ndata:{json.dumps(body)}\r\n\r\n"
+    return f"event: marketplace\r\nid:{event_id}\r\ndata:{json.dumps(body, ensure_ascii=False)}\r\n\r\n"
 
 
 class ReconcileTests(unittest.TestCase):
+    def test_bounded_file_can_end_inside_a_utf8_character(self):
+        complete = frame("10", "task.published", {"taskId": "a", "title": "à"})
+        complete = complete.encode("utf-8-sig")
+        cut = b'event: marketplace\nid:11\ndata:{"title":"\xe2\x82'
+        output = io.StringIO()
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "capture.sse"
+            capture.write_bytes(complete + cut)
+            with patch("sys.argv", ["reconcile.py", str(capture)]), \
+                    patch("reconcile.visible_states", return_value={"a": "OPEN"}) as lookup, \
+                    redirect_stdout(output):
+                main()
+        lookup.assert_called_once_with()
+        self.assertEqual([json.loads(line) for line in output.getvalue().splitlines()], [
+            {"id": "10", "type": "task.published", "taskId": "a",
+             "eventStatus": None, "observedState": "OPEN"}
+        ])
+
+    def test_invalid_utf8_in_complete_frame_is_not_ignored(self):
+        invalid = frame("10", "task.published", {"taskId": "a"}).encode("utf-8")
+        invalid = invalid.replace(b'"a"', b'"\xff"')
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "capture.sse"
+            capture.write_bytes(invalid)
+            with patch("sys.argv", ["reconcile.py", str(capture)]), \
+                    patch("reconcile.visible_states") as lookup, self.assertRaises(UnicodeDecodeError):
+                main()
+        lookup.assert_not_called()
+
     def test_heartbeat_multiline_and_incomplete_final_frame(self):
         data = (':heartbeat\n\nevent: marketplace\nid:10\n'
                 'data:{"id":"10",\n'

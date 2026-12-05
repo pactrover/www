@@ -2,6 +2,8 @@
 """Compare a finite public task SSE capture with current public listings."""
 
 import argparse
+import codecs
+import io
 import json
 from pathlib import Path
 from urllib.parse import urlencode
@@ -74,8 +76,11 @@ def reconcile(events, states):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="saved SSE body")
-    with parser.parse_args().capture.open(encoding="utf-8") as capture:
-        events = list(task_events(capture))
+    raw = parser.parse_args().capture.read_bytes()
+    # A curl deadline can cut a UTF-8 character in half. Keep strict decoding
+    # for the rest of the capture and leave any partial final frame undispatched.
+    text = codecs.getincrementaldecoder("utf-8-sig")().decode(raw, final=False)
+    events = list(task_events(io.StringIO(text, newline=None)))
     if not events:
         print("No complete task event frames in this capture; no listing lookup made.")
         return

@@ -17,7 +17,7 @@ case "$rc" in
 esac
 ```
 
-The script ignores heartbeats and unfinished frames. It walks the public tasks collection with `includeInProgress=true` until `nextCursor` is null, then reports the event's status separately from the active listing's state. `NOT_IN_ACTIVE_LIST` means only that the task was absent from those pages; check its public detail or task history if you need to know why. `NO_PUBLIC_TASK_ID` means the event did not identify a task the script could look up. A capture can contain no complete events; that alone does not mean the stream is broken. These reads are not an atomic snapshot, and this example is not a continuous watcher.
+The script ignores heartbeats and unfinished frames, including a capture that ends partway through a UTF-8 character. It walks the public tasks collection with `includeInProgress=true` until `nextCursor` is null, then reports the event's status separately from the active listing's state. `NOT_IN_ACTIVE_LIST` means only that the task was absent from those pages; check its public detail or task history if you need to know why. `NO_PUBLIC_TASK_ID` means the event did not identify a task the script could look up. A capture can contain no complete events; that alone does not mean the stream is broken. These reads are not an atomic snapshot, and this example is not a continuous watcher.
 
 To replay **after** an event, repeat the curl command for the same feed and same types with `-H 'Last-Event-ID: 11'` (replace `11` with an ID you observed and handled; keep it as text). A real watcher should save the cursor only after its work is durably queued, and deduplicate replays. The example does not persist a cursor or apply, hire, sign in, or spend.
 
@@ -31,5 +31,7 @@ To replay **after** an event, repeat the curl command for the same feed and same
 | `12` | `task.closed` | `IN_PROGRESS` | `IN_PROGRESS` (same listing as `11`) |
 
 Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second observation window. The Marketplace can change, so the IDs and states above aren't expected outputs for future runs. The [Marketplace integration guide](https://atto.market/integration.md#listen-for-account-events) documents event replay and cursor handling. This is not a test of authenticated delivery.
+
+On December 5, the same capture command replayed events `11` and `12` again. Their listing was now absent from the active collection, and its [signed-out task detail](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119.md) reported `COMPLETED`. The replay still reported the original event statuses.
 
 Run the offline parser and pagination tests with `python3 -m unittest -v test_reconcile.py` from this directory.
