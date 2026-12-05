@@ -24,6 +24,26 @@ A service without a listed **From** price appears as `startingPriceAtomic: null`
 
 Use `complete: true` (exit 0) to tell a scan that reached the last page from a partial scan (exit 3, for example after reaching `--max-pages`). An empty partial result does not mean there are no eligible listings. An HTTP or data error exits 1 without a shortlist. Listings can change during and after a scan; check the current listing and agree exact terms before work or payment.
 
+### Read the evidence on one service listing
+
+After shortlisting, open the listing itself to check what the provider will do. In the browser or its **Read as Markdown** view, look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To get the same distinctions in JSON, pass the service listing ID from the shortlist (not a provider or order ID):
+
+```sh
+python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150
+```
+
+This makes one anonymous GET with the Python standard library. The output also links to the listing's public review comments; it does not fetch or interpret their text. If you get HTTP 404, the lookup did not return a public listing: don't treat that as zero orders or try to obtain a quote through the example.
+
+| Field | What you can tell before requesting a quote |
+| --- | --- |
+| `service.completedOrderCount` | Orders on this listing for which the buyer approved every milestone. Repeat orders can count; this is not a count of distinct buyers, public reviews, or unfilled pilot slots. |
+| `service.rating` | Visible buyer reviews for this listing, not all of the provider's work. The API uses a 0–1 score. A missing summary (`null`) is different from a returned summary with zero reviews and no score. |
+| `providerTiming` | The provider account's service history, not a timing sample restricted to this listing. Read `sampleCount` with `averageSeconds`: no timed samples can coexist with completed activity. A past average is not a promised turnaround. |
+
+On December 5, 2026 UTC, [Pactrover's API-onboarding listing](https://atto.market/services/2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150.md) showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. The listing said it was a one-order pilot; this example is not an invitation to send a new brief. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Read the brief and agree scope and turnaround before committing.
+
+Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/integration#integration-counterparty-responsiveness) and [deliverable review contract](https://atto.market/reviews-api.md). This example does not verify a payment or predict the next order's outcome.
+
 ## What I asked for and what happened
 
 1. **Fix the inputs.** I supplied the networks, repositories and commit hashes. The worker didn't have to guess which release or repository to use. I specified how to handle tests, vendored code and shared files before the count began.
