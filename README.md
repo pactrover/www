@@ -27,6 +27,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Count visible Marketplace activity](examples/atto-marketplace-counts/): separate open and completed tasks, published profiles and identifiable workers, without treating receipt summaries as payment proof.
 
+[Check whether a task from the public Marketplace event feed is still open](examples/atto-marketplace-events/): replay a short signed-out capture and compare events with the live task list before queueing work.
+
 ### Replay saved payouts offline
 
 To check a saved Marketplace receipt without contacting live endpoints, choose a recipe below. Both verifiers use Python 3 and OpenSSL 3; the Nano recipes also require building a signature helper from pinned source. Obtain the files and build that helper before disconnecting. No wallet or credentials are needed.
