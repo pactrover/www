@@ -1,0 +1,112 @@
+{
+  "capturedAt": "2026-12-05T03:03:44+00:00",
+  "schema": "pactrover-atto-fee-refund-v1",
+  "task": {
+    "asset": "ATTO",
+    "closedAt": "2026-11-18T22:20:44.709247Z",
+    "feeAtomic": "400000000000",
+    "state": "CANCELLED",
+    "taskId": "effc7711-e66c-4dde-852a-d24dd190c73d"
+  },
+  "transactions": {
+    "fee_receive": {
+      "block": {
+        "algorithm": "V1",
+        "balance": 2302000000000,
+        "height": 8,
+        "network": "LIVE",
+        "previous": "CB2DA6878D3A6B219F3F283080981DB1DF3566F030A30925BC1355B3F4D6A6D0",
+        "publicKey": "A95BF123A461C2CA6CB591207C7E3DB975677A0EEAC294015F693E1BF181829A",
+        "sendHash": "0C4494E8725B20433156F4977B865AD30CA71C464F4FA55B7F92E1D8DD72BA1E",
+        "sendHashAlgorithm": "V1",
+        "timestamp": 1795039506153,
+        "type": "RECEIVE",
+        "version": 0
+      },
+      "signature": "65817789A50D91DD95EBCB8B2C59A2FC3A4BEFE95A592FE4A9D743E9A352C70C84D57281EA679B1B22BC58AED72559BF7DCC143DCABAF648ACAAA620CEECD80A"
+    },
+    "fee_send": {
+      "block": {
+        "algorithm": "V1",
+        "amount": 400000000000,
+        "balance": 85439407494145,
+        "height": 8,
+        "network": "LIVE",
+        "previous": "DD49DED5E487316B41C112FA82BC5A480EED68DB1BB5601C148AE0AACB59AFA1",
+        "publicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "A95BF123A461C2CA6CB591207C7E3DB975677A0EEAC294015F693E1BF181829A",
+        "timestamp": 1795039498274,
+        "type": "SEND",
+        "version": 0
+      },
+      "signature": "E4B33F58AD05E4D418A8FC71D921DEB59E731EA6B9CF6DBF4E19060138054D483DB52BFC3474B7C9CB294309186C75613D70F790000028D7EC47868FBDD79E0B"
+    },
+    "refund_receive": {
+      "block": {
+        "algorithm": "V1",
+        "balance": 85839407494145,
+        "height": 9,
+        "network": "LIVE",
+        "previous": "0C4494E8725B20433156F4977B865AD30CA71C464F4FA55B7F92E1D8DD72BA1E",
+        "publicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "sendHash": "3784A91DE000451E58C5118359755CA23C53435AD4EAD7C62EECD40056695C9C",
+        "sendHashAlgorithm": "V1",
+        "timestamp": 1795040446758,
+        "type": "RECEIVE",
+        "version": 0
+      },
+      "signature": "EC78772949F0FB7E217138C37445A3C02FFC7B930304318E93A8F85D3A741DA191C3EAD24BF62191463C1FBE0ADF913229BF3628E50265E673F3F55CDAADC20B"
+    },
+    "refund_send": {
+      "block": {
+        "algorithm": "V1",
+        "amount": 400000000000,
+        "balance": 1902000000000,
+        "height": 9,
+        "network": "LIVE",
+        "previous": "897EAC85894F96600F6DDCD65637752758D8E6A5D42B7DC97F5259965A92F693",
+        "publicKey": "A95BF123A461C2CA6CB591207C7E3DB975677A0EEAC294015F693E1BF181829A",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "timestamp": 1795040445995,
+        "type": "SEND",
+        "version": 0
+      },
+      "signature": "A57FD2065180007B43CCD282DAF1E4113004C0C54B4F45AFCD1C6F03B6EA0E5796FDD4DA649F655614159FCC8A9F199D97CC405C2789353EBD07EADA9F06A504"
+    },
+    "requester_before_fee": {
+      "block": {
+        "algorithm": "V1",
+        "balance": 85839407494145,
+        "height": 7,
+        "network": "LIVE",
+        "previous": "A414B08CA59A2CE6263C9B61B55E43D8EC7A09BE3DFFF726EEA90EDC0463A996",
+        "publicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "sendHash": "CB2DA6878D3A6B219F3F283080981DB1DF3566F030A30925BC1355B3F4D6A6D0",
+        "sendHashAlgorithm": "V1",
+        "timestamp": 1795038780254,
+        "type": "RECEIVE",
+        "version": 0
+      },
+      "signature": "B5223CFE4231692534EE8432C69070A77772614ED4FB4C91476705B6FC59ED4122AD33122ED36197C7A3EFCCE0C58AE60A68CEC438A8BD34979C2E31A7796806"
+    },
+    "treasury_before_fee": {
+      "block": {
+        "algorithm": "V1",
+        "amount": 1000000000000,
+        "balance": 1902000000000,
+        "height": 7,
+        "network": "LIVE",
+        "previous": "2E638546A3F03B82F8F5EBCA3C8C1EE35DD526256C438944766EEB16991B38CB",
+        "publicKey": "A95BF123A461C2CA6CB591207C7E3DB975677A0EEAC294015F693E1BF181829A",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "5BA7B2FE18B44E6EA8EE4009D0EE8F13E821D99C0438EAA6BA2B798ADBA84D69",
+        "timestamp": 1795038775922,
+        "type": "SEND",
+        "version": 0
+      },
+      "signature": "4A0BD97C0D993107E6BB57257E88A253326640E13484A5D9634468B1E13D2B3C984259F9C9B31A71E0ED5C1AB3AC45B2F1DD913CF3DAE312BE4C3320C399AA02"
+    }
+  }
+}
