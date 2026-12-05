@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Shortlist public Marketplace services by native asset and starting price."""
+
+import argparse
+import json
+import re
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from uuid import UUID
+
+API = 'https://api.atto.market/v1/services'
+ASSETS = ('ATTO', 'XNO')
+
+
+def atomic(value):
+    if not isinstance(value, str) or re.fullmatch(r'[0-9]{1,65}', value) is None:
+        raise ValueError('Expected an unsigned decimal string of 1–65 digits in atomic units')
+    return int(value)
+
+
+def listed_price(raw):
+    if raw is None:
+        return None
+    price = atomic(raw)
+    if raw != str(price) or price == 0:
+        raise ValueError('Expected a positive starting price with no leading zero')
+    return price
+
+
+def fetch_page(params):
+    with urlopen(f'{API}?{urlencode(params)}', timeout=12) as response:
+        return json.load(response)
+
+
+def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20, fetch=fetch_page):
+    if asset not in ASSETS or not 1 <= page_size <= 100 or not 1 <= max_pages <= 100:
+        raise ValueError('Choose ATTO or XNO and a page size and page cap between 1 and 100')
+    if max_start is not None and (type(max_start) is not int or max_start < 0):
+        raise ValueError('Starting-price ceiling must be a nonnegative integer')
+
+    params: dict[str, int | str] = {'limit': page_size}
+    if query is not None:
+        params['q'] = query
+    seen_cursors, matches = set(), {}
+    result = {'asset': asset, 'maxStartingPriceAtomic': None if max_start is None else str(max_start),
+              'complete': False, 'pages': 0, 'services': []}
+    for _ in range(max_pages):
+        page = fetch(dict(params))
+        if not isinstance(page, dict) or not isinstance(page.get('items'), list) or 'nextCursor' not in page:
+            raise ValueError('Unexpected Services page shape')
+        result['pages'] += 1
+        for row in page['items']:
+            if not isinstance(row, dict) or row.get('asset') not in ASSETS:
+                raise ValueError('Unexpected service asset')
+            if row['asset'] != asset:
+                continue
+            ident, title, raw = row.get('id'), row.get('title'), row.get('startingPriceAtomic')
+            if not isinstance(ident, str) or str(UUID(ident)) != ident or not isinstance(title, str):
+                raise ValueError('Unexpected service identity or title')
+            price = listed_price(raw)
+            if max_start is None or (price is not None and price <= max_start):
+                matches[ident] = {'id': ident, 'title': title, 'startingPriceAtomic': raw,
+                                  'url': f'https://atto.market/services/{ident}'}
+            else:
+                # If a listing repeats during a live scan, use its latest observed starting price.
+                matches.pop(ident, None)
+        cursor = page['nextCursor']
+        if cursor is None:
+            result['complete'] = True
+            break
+        if not isinstance(cursor, str) or not cursor or cursor in seen_cursors:
+            raise ValueError('Invalid or repeated Services cursor')
+        seen_cursors.add(cursor)
+        params['cursor'] = cursor
+    result['services'] = list(matches.values())
+    return result
+
+
+def parse_atomic(value):
+    try:
+        return atomic(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def main(argv=None, *, fetch=fetch_page):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('asset', choices=ASSETS)
+    parser.add_argument('--query', help='Public title/description search; do not send private text')
+    parser.add_argument('--max-start-raw', type=parse_atomic, help='Inclusive ceiling in the selected asset’s atomic units')
+    parser.add_argument('--page-size', type=int, default=50, metavar='1–100')
+    parser.add_argument('--max-pages', type=int, default=20, metavar='1–100')
+    args = parser.parse_args(argv)
+    try:
+        result = shortlist(args.asset, query=args.query, max_start=args.max_start_raw,
+                           page_size=args.page_size, max_pages=args.max_pages, fetch=fetch)
+    except HTTPError as exc:
+        print(f'Services search failed: HTTP {exc.code}', file=sys.stderr)
+        return 1
+    except (URLError, TimeoutError, ValueError) as exc:
+        print(f'Services search failed: {exc}', file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0 if result['complete'] else 3
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

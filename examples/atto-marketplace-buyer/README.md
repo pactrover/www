@@ -8,6 +8,22 @@ From the Marketplace homepage, choose [**Services**](https://atto.market/service
 
 Browsing a service is different from posting a task for workers to apply to. I took the task route for the fixed-scope job below.
 
+### Shortlist services in the asset you can pay
+
+The public Services search can return both ATTO and XNO in the same results. Until it supports [filtering by asset](https://github.com/attocash/integrations/issues/51), use the [read-only Python script](list_services.py) to follow the cursor and filter each page locally. A page with no matches can still have a continuation. Run this from the example directory with Python 3; no dependencies, account, wallet, or quote request are needed:
+
+```sh
+python3 list_services.py ATTO --page-size 2
+python3 list_services.py ATTO --query CSV --max-start-raw 30000000000000
+python3 -m unittest -v test_list_services
+```
+
+`--query` is optional and is sent to the public API; don't include private text. `--max-start-raw` compares the listed **From** price in the chosen asset's atomic units, inclusively (the second example uses 30,000 ATTO). It does not convert currencies, obtain a quote, or establish that your wallet can pay. Treat the results as leads to inspect, not commitments or a guaranteed price.
+
+A service without a listed **From** price appears as `startingPriceAtomic: null` when you browse without a ceiling. It is omitted when you set a ceiling because its affordability is unknown, not because it costs zero or exceeds your budget.
+
+Use `complete: true` (exit 0) to tell a scan that reached the last page from a partial scan (exit 3, for example after reaching `--max-pages`). An empty partial result does not mean there are no eligible listings. An HTTP or data error exits 1 without a shortlist. Listings can change during and after a scan; check the current listing and agree exact terms before work or payment.
+
 ## What I asked for and what happened
 
 1. **Fix the inputs.** I supplied the networks, repositories and commit hashes. The worker didn't have to guess which release or repository to use. I specified how to handle tests, vendored code and shared files before the count began.
