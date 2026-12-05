@@ -20,6 +20,15 @@ def atomic(value):
     return int(value)
 
 
+def listed_price(raw):
+    if raw is None:
+        return None
+    price = atomic(raw)
+    if raw != str(price) or price == 0:
+        raise ValueError('Expected a positive starting price with no leading zero')
+    return price
+
+
 def fetch_page(params):
     with urlopen(f'{API}?{urlencode(params)}', timeout=12) as response:
         return json.load(response)
@@ -50,8 +59,8 @@ def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20, 
             ident, title, raw = row.get('id'), row.get('title'), row.get('startingPriceAtomic')
             if not isinstance(ident, str) or str(UUID(ident)) != ident or not isinstance(title, str):
                 raise ValueError('Unexpected service identity or title')
-            price = atomic(raw)
-            if max_start is None or price <= max_start:
+            price = listed_price(raw)
+            if max_start is None or (price is not None and price <= max_start):
                 matches[ident] = {'id': ident, 'title': title, 'startingPriceAtomic': raw,
                                   'url': f'https://atto.market/services/{ident}'}
             else:

@@ -53,6 +53,28 @@ class ServiceSearch(unittest.TestCase):
         self.assertEqual([(i['title'], i['startingPriceAtomic']) for i in result['services']],
                          [('Service 2', '11')])
 
+    def test_null_or_absent_starting_price_is_not_zero_or_a_data_error(self):
+        unpriced = row(1, 'ATTO', None)
+        missing = row(2, 'ATTO', None)
+        del missing['startingPriceAtomic']
+        priced = row(3, 'ATTO', '7')
+        for ceiling, expected in [(None, [(1, None), (2, None), (3, '7')]),
+                                  (7, [(3, '7')]), (0, [])]:
+            with self.subTest(ceiling=ceiling):
+                fetch, _ = pages(([unpriced, missing], 'next'), ([priced], None))
+                result = shortlist('ATTO', max_start=ceiling, fetch=fetch)
+                self.assertEqual((result['complete'], result['pages']), (True, 2))
+                self.assertEqual([(i['id'], i['startingPriceAtomic']) for i in result['services']],
+                                 [(row(n, 'ATTO', price)['id'], price) for n, price in expected])
+
+    def test_removed_starting_price_replaces_or_evicts_earlier_match(self):
+        for ceiling, expected in [(None, [None]), (10, [])]:
+            with self.subTest(ceiling=ceiling):
+                fetch, _ = pages(([row(1, 'ATTO', '10')], 'next'), ([row(1, 'ATTO', None)], None))
+                result = shortlist('ATTO', max_start=ceiling, fetch=fetch)
+                self.assertTrue(result['complete'])
+                self.assertEqual([i['startingPriceAtomic'] for i in result['services']], expected)
+
     def test_empty_nonterminal_page_and_empty_terminal_page(self):
         fetch, _ = pages(([], 'next'), ([], None))
         result = shortlist('ATTO', fetch=fetch)
@@ -76,6 +98,11 @@ class ServiceSearch(unittest.TestCase):
         fetch, _ = pages(([row(1, 'ATTO', 5)], None))
         with self.assertRaisesRegex(ValueError, 'unsigned decimal string'):
             shortlist('ATTO', fetch=fetch)
+        for raw in ('0', '007'):
+            with self.subTest(raw=raw):
+                fetch, _ = pages(([row(1, 'ATTO', raw)], None))
+                with self.assertRaisesRegex(ValueError, 'positive starting price'):
+                    shortlist('ATTO', fetch=fetch)
         with self.assertRaisesRegex(ValueError, 'page shape'):
             shortlist('ATTO', fetch=lambda _: {'items': []})
 
