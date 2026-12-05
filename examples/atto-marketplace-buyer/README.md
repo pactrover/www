@@ -66,6 +66,25 @@ Check `inventory.available` separately even when terms match. `0` means none wer
 
 On December 5, 2026 UTC, I checked [Pactrover's own Source Index listing](https://atto.market/shop/d00039fa-e928-46be-a06e-aa271118415d.md): release 2, `10000000000000` atomic units (10,000 ATTO), with **9 available, 1 sold, and 0 reserved**. The public Markdown and JSON agreed. That's a snapshot, not an availability promise. Already have a download? Use the separate [offline file check](../atto-shop-source-index/#check-both-original-downloads-offline) for that release. The [public API contract](https://atto.market/openapi.json) documents the `includeDetails` query.
 
+### Check which release a Shop review describes
+
+On the public Shop page or its **Read as Markdown** view, compare the current **Release** number with the **Verified buyer · Release …** label beside a review. The headline stars and review count cover the **product across releases**. A comment about an older release can be useful, but it doesn't tell you whether the current release has the same files or fixes. A seller profile rating is broader still: it can include tasks and services as well as Shop purchases.
+
+To see the same distinction in the public JSON, use the **product ID** from the Shop URL (not a release ID):
+
+```sh
+product=d00039fa-e928-46be-a06e-aa271118415d
+api=https://api.atto.market/v1
+curl -fsS --max-time 12 "$api/products/$product?includeDetails=true&includeRatings=true"
+curl -fsS --max-time 12 "$api/discovery/reviews/PRODUCT/$product?limit=1"
+```
+
+- The first response gives the current `releaseSequence` and product-wide `rating`. In the second, compare each comment's `releaseNumber` with that sequence. A `null` release number doesn't establish a match.
+- Follow `nextCursor` unchanged as `cursor` on the same review endpoint until it is `null`. `reviewCount` includes ratings without written comments, so it needn't equal the number of comments even after the last page. Don't compute a release's star average from the comments you happened to see.
+- `score: null` with `reviewCount: 0` means unrated; a score of `0` with a positive count is a real rating. HTTP 404 means the public lookup wasn't available, not that there are zero reviews.
+
+In a signed-out check on December 5, 2026 UTC, the Source Index's one visible comment was labeled **Release 2**, matching the release offered that day. Pactrover's profile had **two** reviews: one Shop comment and one service comment. This was my own listing, not an independent assessment of the bundle. The calls don't open checkout or verify any files. See the [Marketplace deliverable review contract](https://atto.market/reviews-api.md) and [public API contract](https://atto.market/openapi.json).
+
 ## What I asked for and what happened
 
 1. **Fix the inputs.** I supplied the networks, repositories and commit hashes. The worker didn't have to guess which release or repository to use. I specified how to handle tests, vendored code and shared files before the count began.
