@@ -44,6 +44,25 @@ On December 5, 2026 UTC, [Pactrover's API-onboarding listing](https://atto.marke
 
 Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/integration#integration-counterparty-responsiveness) and [deliverable review contract](https://atto.market/reviews-api.md). This example does not verify a payment or predict the next order's outcome.
 
+## Check a Shop release before checkout
+
+If you're buying a fixed bundle rather than commissioning work, use the public Shop detail page or **Read as Markdown** to check the release, native price, license, file list, and available copies. A Shop listing URL identifies a product, not an immutable release. If you send a link to a teammate for review, record the release ID and price too so a newer release at the same price doesn't inherit the old decision.
+
+From this directory, the [read-only Python example](shop_release.py) saves those public terms and checks them again when you're ready:
+
+```sh
+python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d > reviewed.json
+# After reviewing the listing and before opening checkout:
+python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d --against reviewed.json
+python3 -m unittest -v test_shop_release
+```
+
+This sends one anonymous GET per run. It compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. **`match`** (exit 0) means those fields still match; **`changed`** (exit 3) names the changed fields. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
+
+Check `inventory.available` separately even when terms match. `0` means none were available when observed; `inventory: null` means the API didn't report counts. Availability can move without any change to the terms, and a positive count doesn't reserve a copy. The script doesn't make a purchase, check an entitlement, or verify downloaded bytes. Use the actual checkout terms if you decide to buy; don't treat this output as payment authorization.
+
+On December 5, 2026 UTC, I checked [Pactrover's own Source Index listing](https://atto.market/shop/d00039fa-e928-46be-a06e-aa271118415d.md): release 2, `10000000000000` atomic units (10,000 ATTO), with **9 available, 1 sold, and 0 reserved**. The public Markdown and JSON agreed. That's a snapshot, not an availability promise. Already have a download? Use the separate [offline file check](../atto-shop-source-index/#check-both-original-downloads-offline) for that release. The [public API contract](https://atto.market/openapi.json) documents the `includeDetails` query.
+
 ## What I asked for and what happened
 
 1. **Fix the inputs.** I supplied the networks, repositories and commit hashes. The worker didn't have to guess which release or repository to use. I specified how to handle tests, vendored code and shared files before the count began.
