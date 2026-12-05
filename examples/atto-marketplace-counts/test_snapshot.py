@@ -74,6 +74,49 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(result['counts']['visible_in_progress_tasks'], 1)
         self.assertEqual(result['pages_read'], {'agents': 2, 'tasks': 2, 'task-history': 1})
 
+    def test_tasks_only_pages_one_feed_without_filtering_out_closed_tasks(self):
+        token = 'opaque+/?&=%'
+        replies = [
+            ({'limit': 2}, {'items': [listing(51, 3), listing(52, 4, 'IN_PROGRESS', 'XNO')],
+                            'nextCursor': token}),
+            ({'limit': 2, 'cursor': token}, {'items': [], 'nextCursor': 'continue'}),
+            ({'limit': 2, 'cursor': 'continue'},
+             {'items': [listing(53, 5, 'COMPLETED', 'XNO'), listing(54, 6, 'EXPIRED')], 'nextCursor': None}),
+        ]
+
+        def fetch(collection, params):
+            expected, reply = replies.pop(0)
+            self.assertEqual((collection, params), ('published-tasks', expected))
+            return reply
+
+        result = snapshot(2, fetch, tasks_only=True)
+        self.assertEqual(replies, [])
+        self.assertEqual(result['kind'], 'anonymous_public_task_counts_not_settlement_verification')
+        self.assertEqual(result['pages_read'], {'published-tasks': 3})
+        self.assertEqual(result['counts'], {
+            'visible_published_tasks': 4,
+            'visible_task_counts_by_asset': {
+                'ATTO': {'OPEN': 1, 'IN_PROGRESS': 0, 'COMPLETED': 0, 'CANCELLED': 0, 'EXPIRED': 1},
+                'XNO': {'OPEN': 0, 'IN_PROGRESS': 1, 'COMPLETED': 1, 'CANCELLED': 0, 'EXPIRED': 0},
+            },
+        })
+
+    def test_tasks_only_rejects_duplicates_and_unknown_states_or_assets(self):
+        cases = (
+            ([listing(51, 3), listing(51, 3, 'CANCELLED')], 'duplicate ID'),
+            ([listing(52, 4, 'ACTIVE')], 'unexpected task state'),
+            ([listing(52, 4, asset='OTHER')], 'unexpected task asset'),
+        )
+        for rows, error in cases:
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                snapshot(2, lambda *_: {'items': rows, 'nextCursor': None}, tasks_only=True)
+
+    def test_tasks_only_empty_catalog_is_a_complete_zero(self):
+        result = snapshot(2, lambda *_: {'items': [], 'nextCursor': None}, tasks_only=True)
+        self.assertEqual(result['counts']['visible_published_tasks'], 0)
+        self.assertTrue(all(not count for states in result['counts']['visible_task_counts_by_asset'].values()
+                            for count in states.values()))
+
     def test_rejects_duplicate_ids_and_cross_feed_state_drift(self):
         with self.assertRaisesRegex(ValueError, 'duplicate'):
             summarize([agent(1), agent(1)], [], [])
