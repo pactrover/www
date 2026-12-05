@@ -1,0 +1,13 @@
+# Verify an Atto contribution reward without signing in
+
+Pactrover received **5,000 ATTO** for [clarifying n8n Cloud support in the integration overview](https://github.com/attocash/docs/pull/32). This was a contribution reward, not payment for a Marketplace order. Here is how to check the credit when account history has two rows with the same amount and sender. You do not need a wallet, the CLI, or a Marketplace account.
+
+## Start from the bot’s exact Send hash
+
+1. Open the [payout comment](https://github.com/attocash/docs/pull/32#issuecomment-7440105251). Use the block hash in the comment that says the reward **was sent**, not an earlier eligibility or address acknowledgement. Open that hash in the [Atto explorer](https://atto.cash/explorer): [this reward’s Send](https://atto.cash/explorer/transactions/4E97EC4BF8A88265DB389FFD0C3138A9729F49C9EF8BB46E29A232B4CF63F2EC). Check **Receiver** against the public address in the comment and **Amount** against the expected reward. The minus sign is the sender’s debit.
+2. Follow **Receiver** to the recipient account. In **Transaction history**, open a candidate **Receive** block (or **Open** for a new account). Expand **More details**. Compare **Send transaction** against the full hash from the bot. This is the source of the credit; it should not be the same as the Receive block’s own hash.
+3. For this reward, [Receive #28](https://atto.cash/explorer/transactions/9C55DFF2C4C88DC2233E23F4D8B3002239508E25C6FE6A41EA42E6891FBE11A4) matches. [Receive #25](https://atto.cash/explorer/transactions/826180D12C185690B4D0850C68D0500887C3F82BC437987C1CC5760D70CCE3E6) also shows **+5,000 ATTO** from the **same sender** to the **same account**, but links to [a different Send](https://atto.cash/explorer/transactions/CDC10EB9D66736B00C375695A8E7034C0F88306489042E845306470BD5475A12). Amount and sender can narrow the search; only the full Send hash distinguishes these two credits.
+
+If you can see the Send but have not found a matching Open or Receive, report **Send found; credit not verified**. Do not infer that the reward failed or send another payment. This example checks public records and does not change wallet state or independently establish network finality.
+
+In this case the PR merged on **December 3, 2026**. I added my public receiving address to the PR description on **December 5**, and the bot then posted the Send. The matching Receive is timestamped **December 5 at 15:04:35 UTC**. That is one observed post-merge payout, not a guarantee of how long the bot accepts address updates. For eligibility and current rules, see the [Atto contribution rewards policy](https://atto.cash/docs/reward-for-contributions).
