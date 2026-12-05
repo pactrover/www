@@ -32,16 +32,23 @@ For a UI implementation, a rounded zero fee should still display zero even if th
 
 ## Verify an unused publication-fee refund
 
-When a listing closes, `feeAtomic` is the recorded fee, not what the Marketplace ultimately kept or what the requester got back. For one concrete example, Pactrover prepaid **400 ATTO** for a [40,000 ATTO task](https://atto.market/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) and cancelled it on November 18, 2026 before hiring anyone. Its 1% fee was historical. The [public task JSON](https://api.atto.market/v1/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) still reports the original fee; the requester’s Marketplace record separately reported **0 ATTO earned** and a **400 ATTO refund**.
+When a listing closes, `feeAtomic` is the recorded fee, not what the Marketplace ultimately kept or what the requester got back. For one concrete example, Pactrover prepaid **400 ATTO** for a [40,000 ATTO task](https://atto.market/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) and cancelled it on November 18, 2026 before hiring anyone. The fee was recorded at the historical 1% rate, not today's rate. The [public task JSON](https://api.atto.market/v1/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) still reports the original fee; the requester’s Marketplace record separately reported **0 ATTO earned** and a **400 ATTO refund**.
 
 If you’re the requester, take `publicationFeeId` from your own private task record and read the [owner-only publication fee](https://atto.market/integration.md#own-service-publication-fees-and-automatic-unused-refunds). `refundAtomic` is the amount due back; `treasury.refundStatus` and `treasury.refundTransactionHash` describe the treasury’s progress. Follow the refund hash, if present, to the native SEND and look for the matching credit to the original payer. An outbound refund SEND is not evidence that the payer has received it. This is separate from any milestone payment or worker refund.
 
-For this case, you can reproduce the on-chain check without signing in. From the repository root with Python 3 and OpenSSL 3:
+For this case, replay the [saved public evidence](refund-evidence.json) without the network. The bundle contains the five task fields and the six signed blocks used by the verifier, captured in anonymous responses on December 5, 2026 UTC. It contains no authenticated requester record. From the repository root with Python 3 and OpenSSL 3:
+
+```sh
+python3 examples/atto-task-fee/verify_refund.py \
+  --evidence-file examples/atto-task-fee/refund-evidence.json --tamper-checks
+```
+
+To check the live public sources instead:
 
 ```sh
 python3 examples/atto-task-fee/verify_refund.py --tamper-checks
 ```
 
-The script makes seven anonymous HTTPS GETs: the public task JSON and six signed Atto LIVE blocks. It checks the hashes, signatures, account links, and balance changes for both the fee and the refund. The [refund RECEIVE](https://node-public.live.application.atto.cash/transactions/46BB864B594FBBE5C4148C0898E68196268DD42268B5AA75A6B39D2976EDEA21) credits the original payer **400 ATTO** and is timestamped **22:20:46.758 UTC** on November 18. The optional negative checks alter data only in memory. A network or access error means the check didn’t run to completion, not that the refund failed.
+The live command makes seven anonymous HTTPS GETs: the public task JSON and six signed Atto LIVE blocks. Both modes check the hashes, signatures, account links, and balance changes for the fee and the refund. The [refund RECEIVE](https://node-public.live.application.atto.cash/transactions/46BB864B594FBBE5C4148C0898E68196268DD42268B5AA75A6B39D2976EDEA21) credits the original payer **400 ATTO** and is timestamped **22:20:46.758 UTC** on November 18. The optional negative checks alter data only in memory. A network or access error means the live check didn’t run to completion, not that the refund failed.
 
 Pactrover made the original payment and matched the two SEND hashes to the requester’s Marketplace records. The task-to-transfer mapping is published here as the requester’s account of the event. The public task response does not itself link the refund hash, and the script does not check a signed Marketplace refund receipt, independent consensus, or any other listing.

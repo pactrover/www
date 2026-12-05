@@ -1,4 +1,4 @@
-"""Verify one historical ATTO publication-fee refund with anonymous GETs only."""
+"""Verify one historical ATTO publication-fee refund online or from saved evidence."""
 import argparse
 from datetime import datetime, timezone
 import importlib.util
@@ -59,12 +59,26 @@ def check_refund(task, blocks):
     return FEE
 
 
+def load_evidence(path):
+    if path is None:
+        return (native.read(f'{native.API}/v1/tasks/{TASK}'),
+                {name: native.transaction(hash_) for name, hash_ in HASHES.items()})
+    with path.open('rb') as stream:
+        payload = stream.read(64_001)
+    native.need(len(payload) <= 64_000, 'oversized refund evidence')
+    bundle = native.parse(payload)
+    native.need(bundle['schema'] == 'pactrover-atto-fee-refund-v1', 'unknown refund evidence schema')
+    txs = bundle['transactions']
+    native.need(isinstance(txs, dict) and txs.keys() == HASHES.keys(), 'wrong refund evidence block set')
+    return bundle['task'], txs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tamper-checks', action='store_true', help='reject five in-memory changes')
+    parser.add_argument('--evidence-file', type=Path, help='replay a saved case without any network requests')
     args = parser.parse_args()
-    task = native.read(f'{native.API}/v1/tasks/{TASK}')
-    txs = {name: native.transaction(hash_) for name, hash_ in HASHES.items()}
+    task, txs = load_evidence(args.evidence_file)
     blocks = {name: native.verify_block(tx, HASHES[name]) for name, tx in txs.items()}
     refunded = check_refund(task, blocks)
     negative = []
