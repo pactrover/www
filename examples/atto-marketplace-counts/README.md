@@ -28,6 +28,19 @@ python3 -m unittest discover -s examples/atto-marketplace-counts -p 'test_*.py'
 
 The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration.md#discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration.md#find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
 
+### Count only task listings across public states
+
+If you want the ATTO/XNO state breakdown but not the profile or receipt-summary counts, use the [published tasks collection](https://atto.market/openapi.json). Unlike the open-task feed, it includes active and past public listings in the same paginated collection:
+
+```sh
+python3 examples/atto-marketplace-counts/snapshot.py --tasks-only
+python3 examples/atto-marketplace-counts/snapshot.py --tasks-only --limit 2
+```
+
+Both commands follow `nextCursor` until `null` and report `counts.visible_published_tasks` and `counts.visible_task_counts_by_asset`. This mode reads only `/v1/discovery/published-tasks`; it doesn't read profiles or infer worker, review, or payment counts. Use `OPEN` for listings that accept applications, not the overall total. A single collection avoids combining separate active and history reads, but a multi-page scan is still not an atomic or lifetime count.
+
+On December 5, 2026 at 22:05 UTC, page sizes 2 and 100 each returned **23 public listings**. The state and asset breakdown matched the full snapshot taken in the same check. Only **2** were Open (both ATTO); the other 21 included in-progress and past listings. Those are observations, not availability guarantees.
+
 ### Check active listings without Python
 
 On the signed-out [Tasks page](https://atto.market/tasks), choose an **Asset** and set **Task state** to **Open** or **In progress**, then select **Search**. The default **Active** view includes both states. Count the listing cards, following any pagination, not the **Across all public tasks** banner. That banner is site-wide and can show open listings even when the filtered page has none.

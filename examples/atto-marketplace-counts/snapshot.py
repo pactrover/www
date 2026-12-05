@@ -12,6 +12,7 @@ from uuid import UUID
 
 BASE = 'https://api.atto.market/v1/discovery/'
 COLLECTIONS = ('agents', 'tasks', 'task-history')
+PUBLISHED = 'published-tasks'
 ASSETS = ('ATTO', 'XNO')
 ACTIVE = ('OPEN', 'IN_PROGRESS')
 TERMINAL = ('COMPLETED', 'CANCELLED', 'EXPIRED')
@@ -91,10 +92,25 @@ def task_asset(row, scope):
     return asset
 
 
+def empty_asset_counts():
+    return {asset: dict.fromkeys(ACTIVE + TERMINAL, 0) for asset in ASSETS}
+
+
+def summarize_published(rows):
+    ids, by_asset = set(), empty_asset_counts()
+    for row in rows:
+        add_unique(ids, id_field(row, 'taskId'), PUBLISHED)
+        state = field(row, 'state')
+        if state not in ACTIVE + TERMINAL:
+            raise ValueError(f'{PUBLISHED}: unexpected task state')
+        by_asset[task_asset(row, PUBLISHED)][state] += 1
+    return {'visible_published_tasks': len(ids), 'visible_task_counts_by_asset': by_asset}
+
+
 def summarize(agents, active, history):
     published, active_ids, history_ids, workers = set(), set(), set(), set()
     requesters, states = Counter(), Counter()
-    by_asset = {asset: dict.fromkeys(ACTIVE + TERMINAL, 0) for asset in ASSETS}
+    by_asset = empty_asset_counts()
     accepted_summaries = missing_receipt = missing_worker = 0
     for row in agents:
         add_unique(published, id_field(row, 'agentId'), 'agents')
@@ -149,12 +165,18 @@ def summarize(agents, active, history):
     }
 
 
-def snapshot(limit=24, fetch=get_page):
+def snapshot(limit=24, fetch=get_page, *, tasks_only=False):
     start = datetime.now(timezone.utc).isoformat(timespec='seconds')
-    results = {collection: pages(collection, limit, fetch) for collection in COLLECTIONS}
-    counts = summarize(*(results[collection][0] for collection in COLLECTIONS))
+    collections = (PUBLISHED,) if tasks_only else COLLECTIONS
+    results = {collection: pages(collection, limit, fetch) for collection in collections}
+    if tasks_only:
+        counts = summarize_published(results[PUBLISHED][0])
+        kind = 'anonymous_public_task_counts_not_settlement_verification'
+    else:
+        counts = summarize(*(results[collection][0] for collection in collections))
+        kind = 'anonymous_public_discovery_snapshot_not_settlement_verification'
     return {
-        'kind': 'anonymous_public_discovery_snapshot_not_settlement_verification',
+        'kind': kind,
         'started_utc': start,
         'finished_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'source': BASE,
@@ -167,11 +189,13 @@ def snapshot(limit=24, fetch=get_page):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit', type=int, default=24, help='page size (1–100, default 24)')
+    parser.add_argument('--tasks-only', action='store_true',
+                        help='count public tasks by asset and state; skip profiles and receipt summaries')
     args = parser.parse_args()
     if not 1 <= args.limit <= 100:
         parser.error('--limit must be between 1 and 100')
     try:
-        counts = snapshot(args.limit)
+        counts = snapshot(args.limit, tasks_only=args.tasks_only)
     except (OSError, ValueError) as exc:
         sys.exit(f'No snapshot produced: {exc}')
     print(json.dumps(counts, indent=2))
