@@ -19,6 +19,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry.
 
+[Read the Marketplace requester's history](examples/atto-application-retry/#check-the-requester-before-offering-to-do-the-work): tell task-specific application counts apart from the requester's past hires and approvals.
+
 [Verify a cancelled task’s publication-fee refund](examples/atto-task-fee/#verify-an-unused-publication-fee-refund): distinguish the original fee in the public task JSON from the amount credited back to the requester on Atto LIVE.
 
 [Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
