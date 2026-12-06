@@ -1,11 +1,16 @@
 """Exercise the public receipt replay with Python networking disabled."""
 import base64
+from copy import deepcopy
+from email.message import Message
+from io import BytesIO
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.error import HTTPError
 
 HERE = Path(__file__).resolve().parent
 VERIFY = HERE.parent / 'atto-receipt' / 'verify.py'
@@ -124,6 +129,64 @@ class ReplayTest(unittest.TestCase):
             key['publicKeyBase64'] = base64.b64encode(der).decode('ascii')
 
         self.check_bad_bundle(change_key, 'offline Marketplace key pin mismatch')
+
+
+class PublicSignatureTest(unittest.TestCase):
+    task = 'd24d6da9-d9a3-463f-b6f0-a26085d31937'
+    receipt_url = f'https://api.atto.market/v1/tasks/{task}/receipt'
+    key_url = 'https://api.atto.market/v1/receipts/keys/marketplace-live-v1'
+    check = staticmethod(runpy.run_path(str(VERIFY))['public_task_signature'])
+
+    def setUp(self):
+        responses = json.loads(BUNDLE.read_bytes())['responses']
+        self.responses = {url: responses[url] for url in (self.receipt_url, self.key_url)}
+        self.lookups = []
+
+    def lookup(self, url):
+        self.lookups.append(url)
+        return deepcopy(self.responses[url])
+
+    def test_reads_only_receipt_and_key(self):
+        result = self.check(self.task, self.lookup)
+        self.assertEqual(self.lookups, [self.receipt_url, self.key_url])
+        self.assertEqual((result['taskId'], result['outcome']), (self.task, 'ACCEPTED'))
+        self.assertFalse(result['nativePaymentChecked'])
+        self.assertFalse(result['workQualityChecked'])
+
+    def test_rejects_bad_task_without_lookup(self):
+        with self.assertRaisesRegex(ValueError, 'canonical lowercase task UUID'):
+            self.check(self.task + '.md', self.lookup)
+        self.assertEqual(self.lookups, [])
+
+    def test_does_not_accept_a_receipt_for_a_different_task(self):
+        task = '722bb017-f0f5-4085-8360-3521ba37c19d'
+        self.responses[f'https://api.atto.market/v1/tasks/{task}/receipt'] = self.responses[self.receipt_url]
+        with self.assertRaisesRegex(ValueError, 'receipt binding mismatch: taskId'):
+            self.check(task, self.lookup)
+
+    def test_rejects_corrupted_signature(self):
+        receipt = self.responses[self.receipt_url]
+        signature = bytearray(base64.b64decode(receipt['signatureBase64']))
+        signature[0] ^= 1
+        receipt['signatureBase64'] = base64.b64encode(signature).decode('ascii')
+        with self.assertRaisesRegex(ValueError, 'Ed25519 verification failed'):
+            self.check(self.task, self.lookup)
+
+    def test_rejects_a_substituted_key(self):
+        self.responses[self.key_url]['publicKeyBase64'] = base64.b64encode(bytes(44)).decode('ascii')
+        with self.assertRaisesRegex(ValueError, 'Marketplace key pin mismatch'):
+            self.check(self.task, self.lookup)
+
+    def test_404_stops_without_a_key_lookup(self):
+        error = HTTPError(self.receipt_url, 404, 'Not Found', Message(), BytesIO())
+        self.addCleanup(error.close)
+
+        def absent(url):
+            self.assertEqual(url, self.receipt_url)
+            raise error
+
+        with self.assertRaisesRegex(ValueError, 'HTTP 404.*payment status not checked'):
+            self.check(self.task, absent)
 
 
 if __name__ == '__main__':

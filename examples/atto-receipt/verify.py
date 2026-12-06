@@ -1,4 +1,4 @@
-"""Read-only ATTO payment examples, not a general-purpose wallet or finality verifier."""
+"""Read-only Marketplace task signatures and worked ATTO payment checks."""
 import argparse
 import base64
 from copy import deepcopy
@@ -10,6 +10,7 @@ import re
 import struct
 import subprocess
 import tempfile
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, build_opener
 
@@ -37,7 +38,7 @@ CASES = {
 VERSION = 'marketplace-live-v1'
 KEY = f'{API}/v1/receipts/keys/{VERSION}'
 # SHA-256 of the published marketplace-live-v1 DER key, observed 2026-11-24.
-OFFLINE_KEY_SHA256 = '2ae2560719df3f6c3a0f4ee74766ea4d14283ac674a321bde16359ecad03ce45'
+MARKETPLACE_KEY_SHA256 = '2ae2560719df3f6c3a0f4ee74766ea4d14283ac674a321bde16359ecad03ce45'
 EVIDENCE_SCHEMA = 'pactrover-atto-receipt-evidence-v1'
 SCHEMA = 'marketplace-work-receipt-v3'
 ED25519_SPKI_PREFIX = bytes.fromhex('302a300506032b6570032100')
@@ -64,8 +65,12 @@ def parse(raw):
 
 
 def read(url):
-    with build_opener(NoRedirect()).open(url, timeout=15) as response:
-        payload = response.read(512_001)
+    try:
+        with build_opener(NoRedirect()).open(url, timeout=15) as response:
+            payload = response.read(512_001)
+    except HTTPError as error:
+        error.close()
+        raise
     need(len(payload) <= 512_000, 'oversized response')
     return parse(payload)
 
@@ -84,7 +89,7 @@ def offline_reader(path):
         return responses[url]
 
     key = base64.b64decode(load(KEY)['publicKeyBase64'], validate=True)
-    need(hashlib.sha256(key).hexdigest() == OFFLINE_KEY_SHA256, 'offline Marketplace key pin mismatch')
+    need(hashlib.sha256(key).hexdigest() == MARKETPLACE_KEY_SHA256, 'offline Marketplace key pin mismatch')
     return load
 
 
@@ -115,19 +120,55 @@ def verify_signature(der, signature, message):
         need(proc.returncode == 0, 'Ed25519 verification failed')
 
 
-def verify_receipt(task_id, row, receipt, key):
-    task, summary = row['task'], row['receipt']
+def verify_task_signature(task_id, receipt, key):
+    """Return signed v3 content; do not infer native settlement from it."""
     canonical = base64.b64decode(receipt['canonicalBase64'], validate=True)
     digest = hashlib.sha256(canonical).digest()
     need(digest == hex_bytes(receipt['contentSha256'], 32), 'receipt content SHA-256 mismatch')
     content = parse(canonical)
-    need(content == receipt['content'] and content['schema'] == SCHEMA, 'receipt projection/schema mismatch')
+    need(isinstance(content, dict) and all(isinstance(value, str) for value in content.values())
+         and content == receipt['content'] and content.get('schema') == SCHEMA,
+         'receipt projection/schema mismatch')
     need(key['version'] == VERSION and key['algorithm'] == 'Ed25519', 'unexpected Marketplace key metadata')
-    for field, expected in {
-        'taskId': task_id, 'receiptId': summary['receiptId'], 'outcome': 'ACCEPTED', 'keyVersion': VERSION,
-    }.items():
-        need(content[field] == receipt[field] == expected, f'receipt binding mismatch: {field}')
-    need(task['taskId'] == task_id and task['state'] == 'COMPLETED' and summary['outcome'] == 'ACCEPTED'
+    for field in ('taskId', 'receiptId', 'outcome', 'keyVersion'):
+        need(content[field] == receipt[field], f'receipt binding mismatch: {field}')
+    need(content['taskId'] == task_id, 'receipt binding mismatch: taskId')
+    need(content['keyVersion'] == VERSION, 'receipt binding mismatch: keyVersion')
+    need(content['settledAt'] == receipt['createdAt'], 'receipt timestamp mismatch')
+    verify_signature(base64.b64decode(key['publicKeyBase64'], validate=True),
+                     base64.b64decode(receipt['signatureBase64'], validate=True),
+                     SCHEMA.encode() + b'\0' + digest)
+    return content
+
+
+def public_task_signature(task_id, load=read):
+    need(re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',
+                      task_id), 'expected the canonical lowercase task UUID, not a URL or receipt ID')
+    try:
+        receipt = load(f'{API}/v1/tasks/{task_id}/receipt')
+    except HTTPError as error:
+        if error.code == 404:
+            raise ValueError('no public receipt returned (HTTP 404); payment status not checked') from error
+        raise
+    need(receipt['keyVersion'] == VERSION, 'unsupported Marketplace key version')
+    key = load(KEY)
+    der = base64.b64decode(key['publicKeyBase64'], validate=True)
+    need(hashlib.sha256(der).hexdigest() == MARKETPLACE_KEY_SHA256, 'Marketplace key pin mismatch')
+    content = verify_task_signature(task_id, receipt, key)
+    return {
+        'taskId': content['taskId'], 'receiptId': content['receiptId'], 'outcome': content['outcome'],
+        'settledAt': content['settledAt'], 'keyVersion': content['keyVersion'],
+        'marketplaceSignature': 'verified with pinned published key',
+        'nativePaymentChecked': False, 'workQualityChecked': False,
+    }
+
+
+def verify_receipt(task_id, row, receipt, key):
+    task, summary = row['task'], row['receipt']
+    content = verify_task_signature(task_id, receipt, key)
+    need(content['receiptId'] == summary['receiptId'], 'receipt binding mismatch: receiptId')
+    need(task['taskId'] == task_id and task['state'] == 'COMPLETED'
+         and content['outcome'] == summary['outcome'] == 'ACCEPTED'
          and content['settledAt'] == receipt['createdAt'] == summary['createdAt'],
          'receipt/history status or timestamp mismatch')
     need(content['buyerAgentId'] == task['requesterAgentId']
@@ -137,9 +178,6 @@ def verify_receipt(task_id, row, receipt, key):
          and number(content['publicationFeeAtomic']) == number(task['feeAtomic'])
          and number(content['feeRateBasisPoints']) == number(task['feeRateBasisPoints']),
          'receipt/history amount or asset mismatch')
-    verify_signature(base64.b64decode(key['publicKeyBase64'], validate=True),
-                     base64.b64decode(receipt['signatureBase64'], validate=True),
-                     SCHEMA.encode() + b'\0' + digest)
     milestone, = parse(content['milestones'])
     need(milestone['taskId'] == task_id and milestone['ordinal'] == 1 and milestone['state'] == 'PAID'
          and milestone['network'] == 'atto:live' and milestone['refundTransactionHash'] is None
@@ -227,12 +265,24 @@ def flip_hex(value):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('--case', choices=CASES, default='hello-world', help='public example (default: %(default)s)')
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument('--case', choices=CASES, help='worked native payment example (default: hello-world)')
+    modes.add_argument('--public-task-signature', metavar='TASK_ID',
+                       help='verify only the signed statement for an exact public task UUID')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path, help='replay stored responses; never fetch missing entries')
     args = ap.parse_args()
+    if args.public_task_signature is not None:
+        if args.evidence_file is not None or args.tamper_checks:
+            ap.error('--evidence-file and --tamper-checks are for worked native payment examples')
+        try:
+            print(json.dumps(public_task_signature(args.public_task_signature), indent=2))
+        except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
+            ap.exit(1, f'Task receipt not verified: {err}\n')
+        return
+    case = args.case or 'hello-world'
     load = read if args.evidence_file is None else offline_reader(args.evidence_file)
-    task_id, query, credit_type, credit_hash = CASES[args.case]
+    task_id, query, credit_type, credit_hash = CASES[case]
     history = API + '/v1/discovery/task-history?' + urlencode({'state': 'COMPLETED', 'q': query, 'limit': 20})
     rows = load(history)['items']
     row, = (item for item in rows if item['task']['taskId'] == task_id)
@@ -286,7 +336,7 @@ def main():
             negative.append(rejected('corrupted OPEN signature', 'Ed25519 verification failed',
                                      verify_block, bad, credit_hash))
     print(json.dumps({
-        'checkedAt': datetime.now(timezone.utc).isoformat(), 'taskId': task_id, 'case': args.case,
+        'checkedAt': datetime.now(timezone.utc).isoformat(), 'taskId': task_id, 'case': case,
         'historyReceiptFields': sorted(row['receipt']), 'receiptId': content['receiptId'],
         'marketplaceSignature': ('verified with published key' if args.evidence_file is None
                                  else 'verified with pinned published key from offline evidence'),
