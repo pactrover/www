@@ -1,0 +1,34 @@
+name: README section links
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'examples/**/README.md'
+      - 'tools/*check_readme_section_links.py'
+      - '.github/workflows/readme-section-links.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'examples/**/README.md'
+      - 'tools/*check_readme_section_links.py'
+      - '.github/workflows/readme-section-links.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  readme-section-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test and check README section link syntax without network calls
+        shell: bash
+        run: |
+          python3 -B -m unittest discover -v -s tools -p 'test_check_readme_section_links.py'
+          python3 -B tools/check_readme_section_links.py
