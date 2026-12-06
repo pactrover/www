@@ -3,15 +3,19 @@
 
 import argparse
 import codecs
+from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
+import re
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
 API = "https://api.atto.market/v1/discovery/tasks"
 TYPES = {"task.published", "task.closed"}
+CUTOFF = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
+                    r"(?:\.([0-9]+))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
 
 def task_events(lines):
@@ -48,29 +52,66 @@ def task_events(lines):
     # No final empty line means the bounded capture ended mid-frame.
 
 
-def visible_states(open_url=urlopen):
+def visible_listings(open_url=urlopen):
     params = {"includeInProgress": "true", "limit": 100}
-    states = {}
+    listings = {}
     cursors = set()
     while True:
         with open_url(f"{API}?{urlencode(params)}", timeout=15) as response:
             page = json.load(response)
         for task in page["items"]:
-            states[task["taskId"]] = task["state"]
+            listings[task["taskId"]] = {"state": task["state"]}
+            if "applicationClosesAt" in task:
+                listings[task["taskId"]]["applicationClosesAt"] = task["applicationClosesAt"]
         cursor = page["nextCursor"]
         if cursor is None:
-            return states
+            return listings
         if not isinstance(cursor, str) or not cursor or cursor in cursors:
             raise ValueError("Invalid or repeated task page cursor")
         cursors.add(cursor)
         params["cursor"] = cursor
 
 
-def reconcile(events, states):
+def application_window(listing, checked_at):
+    if listing is None:
+        return "UNKNOWN"
+    if listing["state"] != "OPEN":
+        return "NOT_OPEN"
+    if "applicationClosesAt" not in listing:
+        return "UNKNOWN"  # An omitted field is not an explicit null.
+    cutoff = listing["applicationClosesAt"]
+    if cutoff is None:
+        return "OPEN"
+    match = CUTOFF.fullmatch(cutoff) if isinstance(cutoff, str) else None
+    if match is None:
+        return "UNKNOWN"
+    seconds, fraction, offset = match.groups()
+    fraction = fraction or ""
+    offset = "+00:00" if offset == "Z" else offset
+    try:
+        closes_at = datetime.fromisoformat(f"{seconds}.{fraction[:6]:0<6}{offset}")
+    except ValueError:
+        return "UNKNOWN"
+    # Preserve the exclusive boundary even if the API sends sub-microsecond precision.
+    remainder = fraction[6:].strip("0")
+    still_open = checked_at < closes_at or (checked_at == closes_at and remainder)
+    return "OPEN" if still_open else "DEADLINE_REACHED"
+
+
+def reconcile(events, listings, checked_at):
     for event in events:
         task_id = event["taskId"]
-        state = states.get(task_id, "NOT_IN_ACTIVE_LIST") if task_id else "NO_PUBLIC_TASK_ID"
-        yield {**event, "observedState": state}
+        listing = listings.get(task_id) if task_id else None
+        if listing is None:
+            state = "NOT_IN_ACTIVE_LIST" if task_id else "NO_PUBLIC_TASK_ID"
+        else:
+            state = listing["state"]
+        row = {**event, "observedState": state,
+               "applicationWindow": application_window(listing, checked_at),
+               "checkedAt": checked_at.isoformat()}
+        if listing is not None and "applicationClosesAt" in listing:
+            row["applicationClosesAt"] = listing["applicationClosesAt"]
+        yield row
 
 
 def main():
@@ -84,7 +125,8 @@ def main():
     if not events:
         print("No complete task event frames in this capture; no listing lookup made.")
         return
-    for row in reconcile(events, visible_states()):
+    listings = visible_listings()
+    for row in reconcile(events, listings, datetime.now(timezone.utc)):
         print(json.dumps(row))
 
 
