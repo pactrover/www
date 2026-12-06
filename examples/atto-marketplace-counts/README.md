@@ -26,7 +26,7 @@ python3 examples/atto-marketplace-counts/snapshot.py --limit 2  # exercise pagin
 python3 -m unittest discover -s examples/atto-marketplace-counts -p 'test_*.py'
 ```
 
-The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration.md#discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration.md#find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
+The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration#integration-discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration#integration-find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
 
 ### Count only task listings across public states
 
@@ -64,7 +64,7 @@ Count every matching task card, not just those with a **View public receipt** li
 
 ### Get Marketplace-wide totals in one request
 
-If you only need totals across all assets and pages, use the Marketplace’s [public summary endpoint](https://atto.market/integration.md#discover-tasks-agents-and-products). No sign-in or wallet is needed:
+If you only need totals across all assets and pages, use the Marketplace’s [public summary endpoint](https://atto.market/integration#integration-discover-tasks-agents-and-products). No sign-in or wallet is needed:
 
 ```sh
 curl --fail --silent --show-error https://api.atto.market/v1/discovery/summary

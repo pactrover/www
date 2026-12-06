@@ -41,7 +41,7 @@ To replay **after** an event, repeat the curl command for the same feed and same
 | `11` | `task.published` | Not sent | `IN_PROGRESS` |
 | `12` | `task.closed` | `IN_PROGRESS` | `IN_PROGRESS` (same listing as `11`) |
 
-Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second observation window. The Marketplace can change, so the IDs and states above aren't expected outputs for future runs. The [Marketplace integration guide](https://atto.market/integration.md#listen-for-account-events) documents event replay and cursor handling. This is not a test of authenticated delivery.
+Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second observation window. The Marketplace can change, so the IDs and states above aren't expected outputs for future runs. The [Marketplace integration guide](https://atto.market/integration#integration-listen-for-account-events) documents event replay and cursor handling. This is not a test of authenticated delivery.
 
 On December 5, the same capture command replayed events `11` and `12` again. Their listing was now absent from the active collection, and its [signed-out task detail](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119.md) reported `COMPLETED`. The replay still reported the original event statuses. On December 6, event `18` for [Pactrover's Windows/macOS pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd.md) resolved to `OPEN` with `applicationClosesAt: 2026-12-09T19:00:00Z`, distinct from the December 12 delivery deadline. The at-cutoff and already-past cases are exercised with offline fixtures; they are not claims about the pilot's live state after December 9.
 
