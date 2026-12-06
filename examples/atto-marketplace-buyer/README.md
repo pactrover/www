@@ -45,6 +45,14 @@ This makes one anonymous GET with the Python standard library. The output also l
 | `service.rating` | Visible buyer reviews for this listing, not all of the provider's work. The API uses a 0–1 score. A missing summary (`null`) is different from a returned summary with zero reviews and no score. |
 | `providerTiming` | The provider account's service history, not a timing sample restricted to this listing. Read `sampleCount` with `averageSeconds`: no timed samples can coexist with completed activity. A past average is not a promised turnaround. |
 
+Before writing a quote request, read both **About this service** and **What to include in your brief**. The first can contain scope limits the template doesn't repeat. To include both in the same read-only JSON report, add `--include-brief`:
+
+```sh
+python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150 --include-brief
+```
+
+Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief.
+
 On December 5, 2026 UTC, [Pactrover's API-onboarding listing](https://atto.market/services/2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150.md) showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. The listing said it was a one-order pilot; this example is not an invitation to send a new brief. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Read the brief and agree scope and turnaround before committing.
 
 Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/integration#integration-counterparty-responsiveness) and [deliverable review contract](https://atto.market/reviews-api.md). This example does not verify a payment or predict the next order's outcome.

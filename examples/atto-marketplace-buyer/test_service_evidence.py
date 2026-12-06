@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import unittest
 from email.message import Message
 from urllib.error import HTTPError
@@ -36,6 +37,43 @@ class ServiceEvidenceTests(unittest.TestCase):
         self.assertIsNone(result['service']['completedOrderCount'])
         self.assertIsNone(result['service']['rating'])
         self.assertIsNone(result['providerTiming'])
+        self.assertNotIn('briefTemplate', result['service'])
+        self.assertNotIn('description', result['service'])
+
+    def test_include_brief_preserves_publisher_text_and_uses_one_read(self):
+        description = 'One order only. Résumé required.'
+        template = 'Public URL:\n  Example: https://example.com/data\n'
+        row = detail(description=description, briefTemplate=template)
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return row
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(service.main([LISTING, '--include-brief'], get=get), 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report['service']['description'], description)
+        self.assertEqual(report['service']['briefTemplate'], template)
+        self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
+        default = service.inspect(LISTING, get=lambda _: row)
+        self.assertNotIn('description', default['service'])
+        self.assertNotIn('briefTemplate', default['service'])
+
+    def test_null_template_is_returned_not_replaced(self):
+        row = detail(description='No template supplied', briefTemplate=None)
+        result = service.inspect(LISTING, include_brief=True, get=lambda _: row)
+        self.assertIn('briefTemplate', result['service'])
+        self.assertIsNone(result['service']['briefTemplate'])
+
+    def test_missing_or_malformed_brief_is_not_reported_as_no_template(self):
+        for row in (detail(description='Public description'),
+                    detail(description='Public description', briefTemplate=[]),
+                    detail(briefTemplate=None),
+                    detail(description=None, briefTemplate=None)):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'service brief'):
+                service.inspect(LISTING, include_brief=True, get=lambda _: row)
 
     def test_zero_rating_is_distinct_from_no_reviews(self):
         no_reviews = service.inspect(LISTING, get=lambda _: detail(rating={'score': None, 'reviewCount': 0}))
