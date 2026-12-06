@@ -15,7 +15,7 @@ Expect `evidenceMode: offline`, three verified native block hashes and signature
 
 The [bundle](llmrt-node-count.json) dates and identifies the public HTTPS responses by their source URLs. It retains only the matching history row's fields needed by the verifier; it includes the full signed receipt, the published public key response, and the native SEND, its immediate predecessor, and the worker’s OPEN. The verifier pins the SHA-256 of the published key's DER bytes separately in the code, checks the Marketplace signature, then checks the three native blocks and the signed balance changes. This helps detect changed evidence; it does not authenticate who provided a copy of the verifier itself. Use a trusted checkout.
 
-This is a replay of captured evidence, not a fresh read or a check of current key status, native consensus/finality, submission bytes, or the separate publication-fee transfer. For a live check, see the [original payment example](../atto-receipt/#llmrts-code-count-credit-to-a-new-account).
+This is a replay of captured evidence, not a fresh read or a check of current key status, native consensus/finality, submission bytes, or the separate publication-fee transfer. For a live check, see the [original payment example](../atto-receipt/README.md#llmrts-code-count-credit-to-a-new-account).
 
 ## Hello World #3: a receipt that became publicly readable
 

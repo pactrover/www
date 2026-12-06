@@ -60,7 +60,7 @@ Only **Open** is the application view. Markdown is an alternate rendering of the
 
 Choose **Past tasks** on the Tasks page. Select an **Asset** and one state (**Completed**, **Cancelled**, or **Expired**), then select **Search history**. Count the task cards across all pages, or follow **Read as Markdown** and count the task headings across all pages. Start with [ATTO / Completed](https://atto.market/tasks/history?asset=ATTO&state=COMPLETED) or [XNO / Completed](https://atto.market/tasks/history?asset=XNO&state=COMPLETED). These links show the current public results, not the snapshot above.
 
-Count every matching task card, not just those with a **View public receipt** link. A completed listing is a task count, not a payment count. A missing public receipt link does not show that the worker went unpaid. For a separate verification, see [how to find and check a receipt](../atto-receipt/#find-the-signed-receipt-from-task-history).
+Count every matching task card, not just those with a **View public receipt** link. A completed listing is a task count, not a payment count. A missing public receipt link does not show that the worker went unpaid. For a separate verification, see [how to find and check a receipt](../atto-receipt/README.md#find-the-signed-receipt-from-task-history).
 
 ### Get Marketplace-wide totals in one request
 
