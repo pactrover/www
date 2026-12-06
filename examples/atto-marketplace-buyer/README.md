@@ -27,6 +27,8 @@ A service without a listed **From** price appears as `startingPriceAtomic: null`
 
 Use `complete: true` (exit 0) to tell a scan that reached the last page from a partial scan (exit 3, for example after reaching `--max-pages`). An empty partial result does not mean there are no eligible listings. An HTTP or data error exits 1 without a shortlist. Listings can change during and after a scan; check the current listing and agree exact terms before work or payment.
 
+If you monitor Services events, [start with the paged catalog rather than the event replay](../atto-marketplace-events/README.md#start-a-services-shortlist-with-the-catalog-not-event-replay). A bounded signed-out replay missed one of the four open ATTO listings I saw in the catalog.
+
 ### Read the evidence on one service listing
 
 After shortlisting, open the listing itself to check what the provider will do. In the browser or its **Read as Markdown** view, look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To get the same distinctions in JSON, pass the service listing ID from the shortlist (not a provider or order ID):

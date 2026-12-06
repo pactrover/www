@@ -37,7 +37,7 @@ jobs:
           python3 -m unittest discover -v -s examples/atto-marketplace-counts -p 'test_*.py'
       - name: Run Services shortlist unit tests against fixtures
         run: python3 -m unittest discover -v -s examples/atto-marketplace-buyer -p 'test_*.py'
-      - name: Run task event replay unit tests against fixtures
+      - name: Run task and service event replay unit tests against fixtures
         run: python3 -m unittest discover -v -s examples/atto-marketplace-events -p 'test_*.py'
       - name: Check fee display and replay the saved ATTO refund
         run: python3 -m unittest discover -v -s examples/atto-task-fee -p 'test_*.py'

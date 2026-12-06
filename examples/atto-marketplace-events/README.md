@@ -46,3 +46,31 @@ Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second
 On December 5, the same capture command replayed events `11` and `12` again. Their listing was now absent from the active collection, and its [signed-out task detail](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119.md) reported `COMPLETED`. The replay still reported the original event statuses. On December 6, event `18` for [Pactrover's Windows/macOS pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd.md) resolved to `OPEN` with `applicationClosesAt: 2026-12-09T19:00:00Z`, distinct from the December 12 delivery deadline. The at-cutoff and already-past cases are exercised with offline fixtures; they are not claims about the pilot's live state after December 9.
 
 Run the offline parser and pagination tests with `python3 -m unittest -v test_reconcile.py` from this directory.
+
+## Start a Services shortlist with the catalog, not event replay
+
+The [public events API](https://atto.market/openapi.json) replays **recorded events**. It does not promise a publication frame for every listing already in the [open Services catalog](https://api.atto.market/v1/services). Start with the paged catalog. Use events as prompts to refresh it, including when a closure lacks a public `listingId`. Before sending a brief, [read the exact listing and check its terms](../atto-marketplace-buyer/README.md#read-the-evidence-on-one-service-listing).
+
+To see the difference, capture the two public Services event types and compare their listing IDs with current open listings. This example uses the same shell and Python prerequisites as the task example above:
+
+```sh
+stream='https://api.atto.market/v1/discovery/events?types=service.listing.published,service.listing.closed'
+rc=0
+code=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
+  -o service-events.sse -w '%{http_code}' "$stream") || rc=$?
+case "$code:$rc" in
+  200:0|200:28) python3 compare_services.py service-events.sse --page-size 4 ;;
+  *) printf 'Capture failed (HTTP %s, curl exit %s).\n' "$code" "$rc" >&2; false ;;
+esac
+```
+
+`openWithoutPublishFrame` gives the open listing IDs with no matching publication frame **in this capture**, not proof that those events never existed. `publishedIdsNotInOpenCatalog` is the reverse difference; it does not establish why a listing is absent. `closedIdsStillInOpenCatalog` likewise compares a historical event with a later read, rather than treating the event as current status. The script follows cursors to `null` and stops without a report on a page failure or if it can't finish within 100 pages. The bounded capture has no end-of-replay marker, and neither the catalog pages nor the event capture constitute an atomic snapshot.
+
+On December 6, 2026 at 18:07 UTC, the eight-second read returned four complete publication frames and no closure frames. The catalog scan took four pages. Scans before and after the capture agreed on the IDs:
+
+| Asset | Open in the catalog | With a publication frame in the capture | Open but not seen in the capture |
+| --- | ---: | ---: | ---: |
+| ATTO | 4 | 3 | 1 |
+| XNO | 9 | 1 | 8 |
+
+The ATTO listing missed by the replay-only shortlist was [Pactrover's API-onboarding listing](https://atto.market/services/2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150). It was a one-order pilot that had already filled. This is a check of public discovery, not an invitation to apply or proof that any provider can take on work. No brief, quote, sign-in or payment is involved. Run the offline tests with `python3 -m unittest -v test_compare_services`.
