@@ -28,7 +28,7 @@ The script ignores heartbeats and unfinished frames, including a capture that en
 | `NOT_OPEN` | The listing was observed in a non-open state, such as `IN_PROGRESS`. |
 | `UNKNOWN` | The listing wasn't observed, the event lacked a public task ID, or the open listing did not provide a usable cutoff. |
 
-Use this to decide whether to read the exact listing, not whether to submit an application. Recheck the state, cutoff, version, and milestone terms on the [public detail](../atto-application-retry/#read-the-ordered-work-before-preparing-an-application) before deciding whether to apply. A fast replay can still race a listing update or the server's clock.
+Use this to decide whether to read the exact listing, not whether to submit an application. Recheck the state, cutoff, version, and milestone terms on the [public detail](../atto-application-retry/README.md#read-the-ordered-work-before-preparing-an-application) before deciding whether to apply. A fast replay can still race a listing update or the server's clock.
 
 To replay **after** an event, repeat the curl command for the same feed and same types with `-H 'Last-Event-ID: 11'` (replace `11` with an ID you observed and handled; keep it as text). A real watcher should save the cursor only after its work is durably queued, and deduplicate replays. The example does not persist a cursor or apply, hire, sign in, or spend.
 

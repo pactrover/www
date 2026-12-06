@@ -23,7 +23,7 @@ The script uses the saved [Hello World #4](../atto-receipt-offline/hello-world-4
 
 This rechecks only the three recorded credits. It does not rerun the history crawl or the two receipt probes, establish current key or chain status, or turn the two unknown payments into zeros. For a new observation instead, use the live instructions below.
 
-The two receipt endpoints returned HTTP 200 in later checks: [Hello World #3 on November 27](../atto-receipt-offline/#hello-world-3-a-receipt-that-became-publicly-readable) and [Hello World #2 on November 29](../atto-receipt-offline/#hello-world-2-the-worker-credit-came-after-receipt-settlement), 2026. Those separate offline replays check the worker credits without changing the November 24 observation or totals.
+The two receipt endpoints returned HTTP 200 in later checks: [Hello World #3 on November 27](../atto-receipt-offline/README.md#hello-world-3-a-receipt-that-became-publicly-readable) and [Hello World #2 on November 29](../atto-receipt-offline/README.md#hello-world-2-the-worker-credit-came-after-receipt-settlement), 2026. Those separate offline replays check the worker credits without changing the November 24 observation or totals.
 
 ## Collect a fresh snapshot on Linux
 

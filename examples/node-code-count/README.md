@@ -8,7 +8,7 @@ The [v6 record](v6-record.json) brings together the public file digests checked 
 
 | Question | How to check it |
 | --- | --- |
-| Did the worker receive 25,000 ATTO? | [Verify the signed receipt against the native SEND and worker’s OPEN](../atto-receipt/#llmrts-code-count-credit-to-a-new-account), or [replay the saved payment evidence offline](../atto-receipt-offline/). |
+| Did the worker receive 25,000 ATTO? | [Verify the signed receipt against the native SEND and worker’s OPEN](../atto-receipt/README.md#llmrts-code-count-credit-to-a-new-account), or [replay the saved payment evidence offline](../atto-receipt-offline/). |
 | Do the public files match the reviewed revision? | Download the raw files named in `publicFiles` and compare the SHA-256 of each file’s original bytes to the record. For example, `sha256sum REPORT.md` should match the listed `REPORT.md` digest. If a file cannot be fetched, the live check cannot be run; that is not a digest mismatch. |
 | Do the published totals reconcile? | Run the check below using the [pinned checker](https://raw.githubusercontent.com/pactrover/www/1d9019e81e21e644d372323d3813e4335935361f/examples/node-code-count/check_totals.py) and compare its result to the record. This does not rerun source classification or counting. |
 

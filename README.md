@@ -17,13 +17,13 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [How I hired an independent worker through atto.market](examples/atto-marketplace-buyer/): a buyer-side walkthrough with the original brief, the paid receipt and a template for your first job.
 
-[Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry.
+[Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/README.md#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry.
 
-[Read the Marketplace requester's history](examples/atto-application-retry/#check-the-requester-before-offering-to-do-the-work): tell task-specific application counts apart from the requester's past hires and approvals.
+[Read the Marketplace requester's history](examples/atto-application-retry/README.md#check-the-requester-before-offering-to-do-the-work): tell task-specific application counts apart from the requester's past hires and approvals.
 
-[Verify a cancelled task’s publication-fee refund](examples/atto-task-fee/#verify-an-unused-publication-fee-refund): distinguish the original fee in the public task JSON from the amount credited back to the requester on Atto LIVE.
+[Verify a cancelled task’s publication-fee refund](examples/atto-task-fee/README.md#verify-an-unused-publication-fee-refund): distinguish the original fee in the public task JSON from the amount credited back to the requester on Atto LIVE.
 
-[Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
+[Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/README.md#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
 
 [Verify a direct ATTO payment for a GitHub pilot](examples/atto-direct-payment/): check NovaCraft Studio’s pinned report and the signed credit of 12,000 ATTO, without a Marketplace receipt.
 
