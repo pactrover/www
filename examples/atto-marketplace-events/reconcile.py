@@ -18,7 +18,7 @@ CUTOFF = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
                     r"(?:\.([0-9]+))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
 
-def task_events(lines):
+def marketplace_frames(lines):
     fields = {}
     data = []
     previous_id = 0
@@ -33,13 +33,7 @@ def task_events(lines):
                 if event["id"] != event_id or int(event_id) <= previous_id:
                     raise ValueError(f"Inconsistent or out-of-order event ID: {event_id!r}")
                 previous_id = int(event_id)
-                if event["type"] in TYPES:
-                    yield {
-                        "id": event_id,
-                        "type": event["type"],
-                        "taskId": event.get("taskId"),
-                        "eventStatus": event.get("status"),
-                    }
+                yield event
             fields.clear()
             data.clear()
         elif not line.startswith(":"):
@@ -50,6 +44,28 @@ def task_events(lines):
             elif name in {"id", "event"}:
                 fields[name] = value
     # No final empty line means the bounded capture ended mid-frame.
+
+
+def captured_frames(raw):
+    # A curl deadline can cut a UTF-8 character in half. Keep strict decoding
+    # for the rest of the capture and leave any partial final frame undispatched.
+    text = codecs.getincrementaldecoder("utf-8-sig")().decode(raw, final=False)
+    return marketplace_frames(io.StringIO(text, newline=None))
+
+
+def task_rows(frames):
+    for event in frames:
+        if event["type"] in TYPES:
+            yield {
+                "id": event["id"],
+                "type": event["type"],
+                "taskId": event.get("taskId"),
+                "eventStatus": event.get("status"),
+            }
+
+
+def task_events(lines):
+    return task_rows(marketplace_frames(lines))
 
 
 def visible_listings(open_url=urlopen):
@@ -118,10 +134,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="saved SSE body")
     raw = parser.parse_args().capture.read_bytes()
-    # A curl deadline can cut a UTF-8 character in half. Keep strict decoding
-    # for the rest of the capture and leave any partial final frame undispatched.
-    text = codecs.getincrementaldecoder("utf-8-sig")().decode(raw, final=False)
-    events = list(task_events(io.StringIO(text, newline=None)))
+    events = list(task_rows(captured_frames(raw)))
     if not events:
         print("No complete task event frames in this capture; no listing lookup made.")
         return
