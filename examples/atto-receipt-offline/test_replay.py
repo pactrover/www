@@ -131,7 +131,7 @@ class ReplayTest(unittest.TestCase):
         self.check_bad_bundle(change_key, 'offline Marketplace key pin mismatch')
 
 
-class PublicSignatureTest(unittest.TestCase):
+class PublicReceiptFixture(unittest.TestCase):
     task = 'd24d6da9-d9a3-463f-b6f0-a26085d31937'
     receipt_url = f'https://api.atto.market/v1/tasks/{task}/receipt'
     key_url = 'https://api.atto.market/v1/receipts/keys/marketplace-live-v1'
@@ -146,6 +146,8 @@ class PublicSignatureTest(unittest.TestCase):
         self.lookups.append(url)
         return deepcopy(self.responses[url])
 
+
+class PublicSignatureTest(PublicReceiptFixture):
     def test_reads_only_receipt_and_key(self):
         result = self.check(self.task, self.lookup)
         self.assertEqual(self.lookups, [self.receipt_url, self.key_url])
@@ -187,6 +189,74 @@ class PublicSignatureTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, 'HTTP 404.*payment status not checked'):
             self.check(self.task, absent)
+
+
+class PublicDebitTest(PublicReceiptFixture):
+    # Reuse the public receipt and real signed native blocks from the offline replay.
+    verifier = runpy.run_path(str(VERIFY))
+    send = 'D2AF8659C054C93A89421758276E1BEEE983C477D4AEC741084136D28FED641E'
+    previous = 'D14AD8417EDB259893758CE2250D25748FF9D71D2772A208ECA5DE11FDAB3BF0'
+
+    def setUp(self):
+        super().setUp()
+        self.responses.update(json.loads(BUNDLE.read_bytes())['responses'])
+        self.node = 'https://node-public.live.application.atto.cash/transactions/'
+
+    def test_reads_only_two_marketplace_and_two_native_responses(self):
+        result = self.verifier['public_atto_debit'](self.task, self.lookup)
+        self.assertEqual(self.lookups, [self.receipt_url, self.key_url,
+                                       self.node + self.send, self.node + self.previous])
+        self.assertEqual((result['taskId'], result['sendHash']), (self.task, self.send))
+        self.assertEqual((result['senderDebitAtomic'], result['nativeBlockHashesAndSignaturesVerified']),
+                         ('25000000000000', 2))
+        for field in ('recipientCreditChecked', 'consensusIndependentlyVerified',
+                      'publicationFeeTransferVerified', 'workQualityChecked'):
+            self.assertIs(result[field], False)
+
+    def test_bad_receipt_fails_before_native_reads(self):
+        self.responses[self.receipt_url]['content']['outcome'] = 'REFUNDED'
+        with self.assertRaisesRegex(ValueError, 'receipt projection/schema mismatch'):
+            self.verifier['public_atto_debit'](self.task, self.lookup)
+        self.assertEqual(self.lookups, [self.receipt_url, self.key_url])
+
+    def test_rejects_bad_native_signature(self):
+        prev = self.responses[self.node + self.previous]
+        prev['signature'] = self.verifier['flip_hex'](prev['signature'])
+        with self.assertRaisesRegex(ValueError, 'Ed25519 verification failed'):
+            self.verifier['public_atto_debit'](self.task, self.lookup)
+
+    def test_rejects_a_different_real_block_at_the_send_url(self):
+        self.responses[self.node + self.send] = self.responses[self.node + self.previous]
+        with self.assertRaisesRegex(ValueError, 'native block hash mismatch'):
+            self.verifier['public_atto_debit'](self.task, self.lookup)
+
+    def test_rejects_out_of_scope_signed_milestone_semantics(self):
+        content = self.responses[self.receipt_url]['content']
+        milestone, = json.loads(content['milestones'])
+        check = self.verifier['single_paid_atto_milestone']
+        for label, fields, milestones in (
+            ('XNO', {'asset': 'XNO'}, [milestone]),
+            ('nonaccepted', {'outcome': 'REFUNDED'}, [milestone]),
+            ('empty', {}, []),
+            ('multiple', {}, [milestone, milestone]),
+            ('wrong task', {}, [dict(milestone, taskId='other')]),
+            ('wrong network', {}, [dict(milestone, network='atto:dev')]),
+            ('refund', {}, [dict(milestone, refundPaymentRequirementId='refund-request')]),
+            ('amount', {}, [dict(milestone, amountAtomic='1')]),
+        ):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                check(dict(content, **fields) | {'milestones': json.dumps(milestones)})
+
+    def test_signed_payment_details_must_match_native_send(self):
+        content = self.responses[self.receipt_url]['content']
+        milestone, = json.loads(content['milestones'])
+        send = self.responses[self.node + self.send]['block']
+        check = self.verifier['link_send']
+        check(milestone, send)
+        for field, altered in (('senderAddress', milestone['recipientAddress']),
+                               ('recipientAddress', milestone['senderAddress']), ('amountAtomic', '1')):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                check(dict(milestone) | {field: altered}, send)
 
 
 if __name__ == '__main__':

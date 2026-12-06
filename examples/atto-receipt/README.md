@@ -14,6 +14,18 @@ The [website QA example](https://atto.market/tasks/722bb017-f0f5-4085-8360-3521b
 
 HTTP 404 means no receipt was publicly returned for that lookup, not that payment failed. A fetch or verification error exits nonzero. A valid signature authenticates the Marketplace statement; the command does not check the submission, quality of work, native payment, or finality. For native payment checks, use one of the worked examples below.
 
+## Check the sender debit from a public task ID
+
+If you also want evidence that the sender's signed balance fell by the amount in the receipt, use the same task ID with:
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-debit 722bb017-f0f5-4085-8360-3521ba37c19d
+```
+
+After verifying the receipt as above, this reads the referenced `SEND` and its immediate predecessor from the public ATTO node. It independently recomputes both block hashes and checks their signatures, binds the SEND's sender, destination and amount to the signed milestone, and compares the two signed sender balances. For the website QA task on December 6, 2026 UTC, it reported `senderDebitAtomic: "15000000000000"` (15,000 ATTO). No wallet, sign-in or recipient-side transaction ID is needed.
+
+This mode supports accepted ATTO Live receipts under the same schema and key pin with exactly one paid milestone and no refund recorded in the signed receipt. It fails on unsupported receipts (including XNO and multi-milestone receipts), unavailable blocks, and unsupported native block formats. A successful sender check does **not** show that the recipient claimed the transfer, that a later refund didn't occur, or that consensus finality was independently verified. An error is not proof of nonpayment. The worked examples below explicitly supply recipient-side evidence when checking credit.
+
 ## Hello World #4: credit to an existing account
 
 Completed November 21, 2026. This is the default case.
