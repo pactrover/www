@@ -41,7 +41,7 @@ def timing(row):
     return {'averageSeconds': average, 'sampleCount': samples, 'completedCount': completed}
 
 
-def inspect(listing_id, *, get=fetch):
+def inspect(listing_id, *, include_brief=False, get=fetch):
     if str(UUID(listing_id)) != listing_id:
         raise ValueError('Use the exact lowercase listing UUID')
     url = f'{API}/v1/services/{listing_id}?includeRatings=true&includeResponsiveness=true'
@@ -66,9 +66,16 @@ def inspect(listing_id, *, get=fetch):
         if not isinstance(roles, dict) or not isinstance(roles.get('serviceProvider'), dict):
             raise ValueError('Expected serviceProvider responsiveness')
         provider = {name: timing(roles['serviceProvider'].get(name)) for name in ('quote', 'deliver')}
+    service = {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
+               'status': row['status'], 'completedOrderCount': completed, 'rating': rating}
+    if include_brief:
+        description, template = row.get('description'), row.get('briefTemplate')
+        if (not isinstance(description, str) or 'briefTemplate' not in row or
+                (template is not None and not isinstance(template, str))):
+            raise ValueError('Missing or invalid public service brief fields')
+        service.update(description=description, briefTemplate=template)
     return {
-        'service': {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
-                    'status': row['status'], 'completedOrderCount': completed, 'rating': rating},
+        'service': service,
         'providerTiming': provider,
         'publicReviewsUrl': f'{API}/v1/discovery/reviews/SERVICE/{listing_id}?limit=5',
     }
@@ -77,9 +84,11 @@ def inspect(listing_id, *, get=fetch):
 def main(argv=None, *, get=fetch):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('listing_id', help='UUID from the public listing URL or shortlist output')
+    parser.add_argument('--include-brief', action='store_true',
+                        help='Include the public provider-written description and brief template')
     args = parser.parse_args(argv)
     try:
-        report = inspect(args.listing_id, get=get)
+        report = inspect(args.listing_id, include_brief=args.include_brief, get=get)
     except HTTPError as exc:
         print(f'Service read failed: HTTP {exc.code}', file=sys.stderr)
         return 1
