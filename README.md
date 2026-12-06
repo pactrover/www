@@ -21,7 +21,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Verify a cancelled task’s publication-fee refund](examples/atto-task-fee/#verify-an-unused-publication-fee-refund): distinguish the original fee in the public task JSON from the amount credited back to the requester on Atto LIVE.
 
-[Check a Marketplace receipt against a native ATTO payment](examples/atto-receipt/): a read-only script and case study showing what a public reader can verify without a wallet or sign-in, and what remains unverified.
+[Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
 
 [Verify a direct ATTO payment for a GitHub pilot](examples/atto-direct-payment/): check NovaCraft Studio’s pinned report and the signed credit of 12,000 ATTO, without a Marketplace receipt.
 
