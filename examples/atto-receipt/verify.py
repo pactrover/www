@@ -141,7 +141,7 @@ def verify_task_signature(task_id, receipt, key):
     return content
 
 
-def public_task_signature(task_id, load=read):
+def load_signed_task_content(task_id, load):
     need(re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',
                       task_id), 'expected the canonical lowercase task UUID, not a URL or receipt ID')
     try:
@@ -154,12 +154,55 @@ def public_task_signature(task_id, load=read):
     key = load(KEY)
     der = base64.b64decode(key['publicKeyBase64'], validate=True)
     need(hashlib.sha256(der).hexdigest() == MARKETPLACE_KEY_SHA256, 'Marketplace key pin mismatch')
-    content = verify_task_signature(task_id, receipt, key)
+    return verify_task_signature(task_id, receipt, key)
+
+
+def signature_summary(content):
     return {
         'taskId': content['taskId'], 'receiptId': content['receiptId'], 'outcome': content['outcome'],
         'settledAt': content['settledAt'], 'keyVersion': content['keyVersion'],
         'marketplaceSignature': 'verified with pinned published key',
-        'nativePaymentChecked': False, 'workQualityChecked': False,
+        'workQualityChecked': False,
+    }
+
+
+def public_task_signature(task_id, load=read):
+    return signature_summary(load_signed_task_content(task_id, load)) | {'nativePaymentChecked': False}
+
+
+def single_paid_atto_milestone(content):
+    need(content['asset'] == 'ATTO' and content['outcome'] == 'ACCEPTED',
+         'expected an accepted ATTO receipt')
+    milestones = parse(content['milestones'])
+    need(isinstance(milestones, list) and len(milestones) == 1 and isinstance(milestones[0], dict),
+         'expected exactly one milestone')
+    m, = milestones
+    need(m['taskId'] == content['taskId'] and type(m['ordinal']) is int and m['ordinal'] == 1
+         and m['state'] == 'PAID' and m['network'] == 'atto:live'
+         and m['refundPaymentRequirementId'] is None and m['refundTransactionHash'] is None,
+         'expected one paid, non-refunded ATTO Live milestone in the signed receipt')
+    need(number(m['amountAtomic']) == number(content['grossAtomic']) > 0,
+         'milestone amount disagrees with signed gross amount')
+    hex_bytes(m['paidTransactionHash'], 32)
+    return m
+
+
+def public_atto_debit(task_id, load=read):
+    content = load_signed_task_content(task_id, load)
+    milestone = single_paid_atto_milestone(content)
+    send_hash = milestone['paidTransactionHash'].upper()
+    send = verify_block(transaction(send_hash, load), send_hash)
+    link_send(milestone, send)
+    previous_hash = send['previous']
+    previous = verify_block(transaction(previous_hash, load), previous_hash)
+    debit = -delta(send, previous)
+    need(debit == number(milestone['amountAtomic']), 'signed sender balance change disagrees with SEND amount')
+    return signature_summary(content) | {
+        'asset': 'ATTO', 'network': milestone['network'],
+        'sendHash': send_hash, 'senderPredecessorHash': previous_hash.upper(),
+        'senderDebitAtomic': str(debit), 'nativeBlockHashesAndSignaturesVerified': 2,
+        'recipientCreditChecked': False, 'consensusIndependentlyVerified': False,
+        'publicationFeeTransferVerified': False,
     }
 
 
@@ -232,15 +275,22 @@ def transaction(hash_, load=read):
     return load(f'{NODE}/transactions/{hash_.upper()}')
 
 
-def link_payment(m, send, credit, credit_type):
-    need(send['type'] == 'SEND' and credit['type'] == credit_type, 'wrong payment block types')
+def link_send(m, send):
+    need(send['type'] == 'SEND', 'expected a native SEND')
     sender = hex_bytes(send['publicKey'], 32)
-    recipient = hex_bytes(credit['publicKey'], 32)
-    need(address(sender) == m['senderAddress'] and address(recipient) == m['recipientAddress']
-         and hex_bytes(send['receiverPublicKey'], 32) == recipient, 'payment account mismatch')
+    recipient = hex_bytes(send['receiverPublicKey'], 32)
+    need(address(sender) == m['senderAddress'] and address(recipient) == m['recipientAddress'],
+         'payment account mismatch')
+    need(number(send['amount']) == number(m['amountAtomic']), 'payment amount mismatch')
+
+
+def link_payment(m, send, credit, credit_type):
+    link_send(m, send)
+    need(credit['type'] == credit_type, 'wrong credit block type')
+    need(hex_bytes(credit['publicKey'], 32) == hex_bytes(send['receiverPublicKey'], 32),
+         'payment account mismatch')
     need(hex_bytes(credit['sendHash'], 32) == hex_bytes(m['paidTransactionHash'], 32),
          'credit does not reference the signed receipt SEND')
-    need(number(send['amount']) == number(m['amountAtomic']), 'payment amount mismatch')
 
 
 def delta(current, previous):
@@ -269,14 +319,20 @@ def main():
     modes.add_argument('--case', choices=CASES, help='worked native payment example (default: hello-world)')
     modes.add_argument('--public-task-signature', metavar='TASK_ID',
                        help='verify only the signed statement for an exact public task UUID')
+    modes.add_argument('--public-task-atto-debit', metavar='TASK_ID',
+                       help='verify the signed receipt and one ATTO sender debit by exact task UUID')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path, help='replay stored responses; never fetch missing entries')
     args = ap.parse_args()
-    if args.public_task_signature is not None:
+    if args.public_task_signature is not None or args.public_task_atto_debit is not None:
         if args.evidence_file is not None or args.tamper_checks:
             ap.error('--evidence-file and --tamper-checks are for worked native payment examples')
         try:
-            print(json.dumps(public_task_signature(args.public_task_signature), indent=2))
+            if args.public_task_signature is not None:
+                result = public_task_signature(args.public_task_signature)
+            else:
+                result = public_atto_debit(args.public_task_atto_debit)
+            print(json.dumps(result, indent=2))
         except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
             ap.exit(1, f'Task receipt not verified: {err}\n')
         return
