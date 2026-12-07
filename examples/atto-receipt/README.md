@@ -26,6 +26,20 @@ After verifying the receipt as above, this reads the referenced `SEND` and its i
 
 This mode supports accepted ATTO Live receipts under the same schema and key pin with exactly one paid milestone and no refund recorded in the signed receipt. It fails on unsupported receipts (including XNO and multi-milestone receipts), unavailable blocks, and unsupported native block formats. A successful sender check does **not** show that the recipient claimed the transfer, that a later refund didn't occur, or that consensus finality was independently verified. An error is not proof of nonpayment. The worked examples below explicitly supply recipient-side evidence when checking credit.
 
+## Verify recipient credit with a separate block hash
+
+If you already have the public hash of the recipient's `OPEN` or `RECEIVE`, pass it after the task UUID. Don't pass the sender's `SEND` hash again: the receipt supplies the `SEND`, not the block that claims it. If you have only the task ID, use the sender-debit check above and leave recipient credit unchecked.
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-credit \
+  d24d6da9-d9a3-463f-b6f0-a26085d31937 \
+  E796AD1D540E4A438134CA48F4859074B2552DE7C8B08FF31013E9D60193FF00
+```
+
+The command verifies the same receipt and sender debit, then verifies the supplied block's hash and signature. It requires the block to belong to the signed payment's recipient and to reference its exact `SEND`. For an `OPEN` it checks the initial signed balance; for a `RECEIVE` it also verifies the immediate predecessor and checks the signed balance increase. That credit must equal the sender debit. The command doesn't search recipient history or accept a same-amount transfer in place of the exact one.
+
+On December 7, 2026 UTC, the example returned `recipientCreditChecked: true` and `recipientCreditAtomic: "25000000000000"` for the [code-count payment's OPEN](#llmrts-code-count-credit-to-a-new-account). I also supplied the distinct `RECEIVE` hash from [Hello World #4](#hello-world-4-credit-to-an-existing-account); it verified `1000000000` atomic units (1 ATTO) across adjacent balances. Both ran on Linux with anonymous HTTPS reads only, not as part of the Windows/macOS pilot. The command has the same receipt support and limitations as the debit check (including no independent finality check). A missing or mismatched block is a verification failure, not proof that the recipient never received funds.
+
 ## Hello World #4: credit to an existing account
 
 Completed November 21, 2026. This is the default case.

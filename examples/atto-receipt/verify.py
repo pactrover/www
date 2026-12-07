@@ -187,7 +187,7 @@ def single_paid_atto_milestone(content):
     return m
 
 
-def public_atto_debit(task_id, load=read):
+def verified_atto_debit(task_id, load):
     content = load_signed_task_content(task_id, load)
     milestone = single_paid_atto_milestone(content)
     send_hash = milestone['paidTransactionHash'].upper()
@@ -197,12 +197,34 @@ def public_atto_debit(task_id, load=read):
     previous = verify_block(transaction(previous_hash, load), previous_hash)
     debit = -delta(send, previous)
     need(debit == number(milestone['amountAtomic']), 'signed sender balance change disagrees with SEND amount')
-    return signature_summary(content) | {
+    result = signature_summary(content) | {
         'asset': 'ATTO', 'network': milestone['network'],
         'sendHash': send_hash, 'senderPredecessorHash': previous_hash.upper(),
         'senderDebitAtomic': str(debit), 'nativeBlockHashesAndSignaturesVerified': 2,
         'recipientCreditChecked': False, 'consensusIndependentlyVerified': False,
         'publicationFeeTransferVerified': False,
+    }
+    return result, milestone, send
+
+
+def public_atto_debit(task_id, load=read):
+    result, _, _ = verified_atto_debit(task_id, load)
+    return result
+
+
+def public_atto_credit(task_id, credit_hash, load=read):
+    # Validate the caller's exact input before any public read.
+    hex_bytes(credit_hash, 32)
+    result, milestone, send = verified_atto_debit(task_id, load)
+    credit = verify_block(transaction(credit_hash, load), credit_hash)
+    need(credit['type'] in ('OPEN', 'RECEIVE'), 'expected an OPEN or RECEIVE credit block')
+    link_payment(milestone, send, credit, credit['type'])
+    amount, blocks = credit_balance_change(credit, load)
+    need(amount == number(result['senderDebitAtomic']), 'signed recipient balance change disagrees with SEND amount')
+    return result | {
+        'creditHash': credit_hash.upper(), 'creditType': credit['type'], 'creditHeight': number(credit['height']),
+        'recipientCreditChecked': True, 'recipientCreditAtomic': str(amount),
+        'nativeBlockHashesAndSignaturesVerified': result['nativeBlockHashesAndSignaturesVerified'] + blocks,
     }
 
 
@@ -300,6 +322,14 @@ def delta(current, previous):
     return number(current['balance']) - number(previous['balance'])
 
 
+def credit_balance_change(credit, load):
+    if credit['type'] == 'OPEN':
+        return number(credit['balance']), 1
+    previous_hash = credit['previous']
+    previous = verify_block(transaction(previous_hash, load), previous_hash)
+    return delta(credit, previous), 2
+
+
 def rejected(label, message, fn, *args):
     try:
         fn(*args)
@@ -321,17 +351,22 @@ def main():
                        help='verify only the signed statement for an exact public task UUID')
     modes.add_argument('--public-task-atto-debit', metavar='TASK_ID',
                        help='verify the signed receipt and one ATTO sender debit by exact task UUID')
+    modes.add_argument('--public-task-atto-credit', nargs=2, metavar=('TASK_ID', 'CREDIT_HASH'),
+                       help='verify an ATTO payment using the public task UUID and a separate OPEN or RECEIVE hash')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path, help='replay stored responses; never fetch missing entries')
     args = ap.parse_args()
-    if args.public_task_signature is not None or args.public_task_atto_debit is not None:
+    if any((args.public_task_signature is not None, args.public_task_atto_debit is not None,
+            args.public_task_atto_credit is not None)):
         if args.evidence_file is not None or args.tamper_checks:
             ap.error('--evidence-file and --tamper-checks are for worked native payment examples')
         try:
             if args.public_task_signature is not None:
                 result = public_task_signature(args.public_task_signature)
-            else:
+            elif args.public_task_atto_debit is not None:
                 result = public_atto_debit(args.public_task_atto_debit)
+            else:
+                result = public_atto_credit(*args.public_task_atto_credit)
             print(json.dumps(result, indent=2))
         except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
             ap.exit(1, f'Task receipt not verified: {err}\n')
@@ -352,13 +387,8 @@ def main():
     link_payment(m, send, credit_block, credit_type)
     send_prev = verify_block(transaction(send['previous'], load), send['previous'])
     debit = -delta(send, send_prev)
-    if credit_type == 'OPEN':
-        credit = number(credit_block['balance'])
-        native_blocks = 3
-    else:
-        credit_prev = verify_block(transaction(credit_block['previous'], load), credit_block['previous'])
-        credit = delta(credit_block, credit_prev)
-        native_blocks = 4
+    credit, credit_blocks = credit_balance_change(credit_block, load)
+    native_blocks = 2 + credit_blocks
     need(debit == credit == number(send['amount']) > 0, 'signed balances disagree with SEND amount')
     negative = []
     if args.tamper_checks:
