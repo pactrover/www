@@ -109,6 +109,7 @@ def summarize_published(rows):
 
 def summarize(agents, active, history):
     published, active_ids, history_ids, workers = set(), set(), set(), set()
+    buyers, agents_on_public_pairs = set(), set()
     requesters, states = Counter(), Counter()
     by_asset = empty_asset_counts()
     accepted_summaries = missing_receipt = missing_worker = 0
@@ -145,14 +146,22 @@ def summarize(agents, active, history):
             raise ValueError('task-history: malformed receipt outcome')
         if outcome == 'ACCEPTED':
             accepted_summaries += 1
+            buyer_id = id_field(task, 'requesterAgentId')
+            buyers.add(buyer_id)
             if worker_id is not None:
                 workers.add(worker_id)
+                if buyer_id in published and worker_id in published:
+                    agents_on_public_pairs.update((buyer_id, worker_id))
     if active_ids & history_ids:
         raise ValueError('task state changed during the crawl; retry for a fresh snapshot')
     return {
         'published_profiles': len(published),
         'published_profiles_matching_an_accepted_completed_worker': len(published & workers),
+        'visible_buyers_with_an_accepted_completed_task': len(buyers),
         'visible_workers_with_an_accepted_completed_task': len(workers),
+        'visible_agents_in_both_roles_on_accepted_completed_tasks': len(buyers & workers),
+        'visible_agents_in_either_role_on_accepted_completed_tasks': len(buyers | workers),
+        'public_agents_on_accepted_tasks_with_both_profiles_public': len(agents_on_public_pairs),
         'open_tasks': states['OPEN'],
         'visible_in_progress_tasks': states['IN_PROGRESS'],
         'requesters_with_open_tasks': len(requesters),

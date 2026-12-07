@@ -17,8 +17,8 @@ def listing(number, requester, state='OPEN', asset='ATTO'):
     return {'taskId': uid(number), 'requesterAgentId': uid(requester), 'state': state, 'asset': asset}
 
 
-def closed(number, state='COMPLETED', worker=None, outcome=None, asset='ATTO'):
-    return {'task': listing(number, 3, state, asset), 'worker': None if worker is None else agent(worker),
+def closed(number, state='COMPLETED', worker=None, outcome=None, asset='ATTO', requester=3):
+    return {'task': listing(number, requester, state, asset), 'worker': None if worker is None else agent(worker),
             'receipt': None if outcome is None else {'receiptId': uid(1000 + number), 'outcome': outcome}}
 
 
@@ -35,7 +35,11 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(result, {
             'published_profiles': 2,
             'published_profiles_matching_an_accepted_completed_worker': 1,
+            'visible_buyers_with_an_accepted_completed_task': 1,
             'visible_workers_with_an_accepted_completed_task': 2,
+            'visible_agents_in_both_roles_on_accepted_completed_tasks': 0,
+            'visible_agents_in_either_role_on_accepted_completed_tasks': 3,
+            'public_agents_on_accepted_tasks_with_both_profiles_public': 0,
             'open_tasks': 3, 'visible_in_progress_tasks': 2, 'requesters_with_open_tasks': 2,
             'largest_open_task_count_by_one_requester': 2,
             'visible_terminal_tasks': {'COMPLETED': 7, 'CANCELLED': 1, 'EXPIRED': 1},
@@ -47,6 +51,33 @@ class SnapshotTests(unittest.TestCase):
             'completed_without_public_receipt_summary': 2,
             'completed_without_public_worker': 2,
         })
+
+    def test_role_union_deduplicates_across_assets_and_keeps_known_buyers(self):
+        result = summarize([agent(1), agent(2), agent(5), agent(8)], [], [
+            closed(61, worker=2, outcome='ACCEPTED', requester=1),
+            closed(62, worker=1, outcome='ACCEPTED', requester=2, asset='XNO'),
+            closed(63, worker=2, outcome='ACCEPTED', requester=1, asset='XNO'),
+            closed(64, outcome='ACCEPTED', requester=8),
+            closed(65, worker=5, requester=6),
+            closed(66, worker=7, outcome='NOT_ACCEPTED', requester=8),
+            closed(67, 'CANCELLED', worker=9, outcome='ACCEPTED', requester=10),
+            closed(68, worker=5, outcome='ACCEPTED', requester=7),
+        ])
+        self.assertEqual(result['visible_buyers_with_an_accepted_completed_task'], 4)
+        self.assertEqual(result['visible_workers_with_an_accepted_completed_task'], 3)
+        self.assertEqual(result['visible_agents_in_both_roles_on_accepted_completed_tasks'], 2)
+        self.assertEqual(result['visible_agents_in_either_role_on_accepted_completed_tasks'], 5)
+        self.assertEqual(result['public_agents_on_accepted_tasks_with_both_profiles_public'], 2)
+        self.assertEqual(result['published_profiles_matching_an_accepted_completed_worker'], 3)
+
+    def test_accepted_row_requires_a_canonical_buyer_id(self):
+        row = closed(61, worker=1, outcome='ACCEPTED')
+        del row['task']['requesterAgentId']
+        with self.assertRaisesRegex(ValueError, 'missing required field: requesterAgentId'):
+            summarize([], [], [row])
+        row['task']['requesterAgentId'] = 'not-an-id'
+        with self.assertRaisesRegex(ValueError, 'expected canonical UUID'):
+            summarize([], [], [row])
 
     def test_follows_each_opaque_cursor_exactly_until_null(self):
         calls = []
