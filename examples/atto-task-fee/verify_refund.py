@@ -1,5 +1,6 @@
-"""Verify one historical ATTO publication-fee refund online or from saved evidence."""
+"""Verify a pinned ATTO publication-fee refund online or from saved evidence."""
 import argparse
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import importlib.util
 import json
@@ -26,6 +27,30 @@ HASHES = {
 }
 
 
+@dataclass(frozen=True)
+class Case:
+    task: str
+    fee: int
+    hashes: dict
+    refund_send_prior: str
+    refund_receive_prior: str
+
+
+CASES = {
+    'code-count': Case(TASK, FEE, HASHES, 'fee_receive', 'fee_send'),
+    'n8n-cloud': Case('ae394635-05ce-4134-b7e8-7b4ef2a48f93', 20_000_000_000, {
+        'requester_before_fee': 'A273CA472009D418922AD115087A8563EE3D7CAF87B9E26B4571C83E16B4A8A2',
+        'fee_send': '1C127208E4875CF44506818E378351A50E22863093772F05B3CD6D2393CE9F7E',
+        'treasury_before_fee': '90984282D1A96C163A81582E26B4B463D4BC920C4CEAF19C39ACB1C4751CCF22',
+        'fee_receive': '6030073FE1361EC87A7573ADF2F029D54AFAEAF301B28D00B171077438B4EC00',
+        'treasury_before_refund': 'D1F35035F85A060F6D7F065BBFFC59D892AA07AD1EF8C4D9F889AFE77D445042',
+        'requester_before_refund': '6CC3D494CD4975ABB65F351E116DF091A52D9D6A744747818CCE6FE86813C159',
+        'refund_send': '9DFFB2C24EC09CDE1A6977BC3F28ADA4DFF0D874FB34DF0558259722231746C0',
+        'refund_receive': 'F1EC6ED46996CA4E856C7333A75A79F58BA6A25010D38FE27A01B57294D4767C',
+    }, 'treasury_before_refund', 'requester_before_refund'),
+}
+
+
 def same_hash(actual, expected):
     return native.hex_bytes(actual, 32) == native.hex_bytes(expected, 32)
 
@@ -35,74 +60,80 @@ def utc(value):
     return datetime.fromtimestamp(seconds, timezone.utc).replace(microsecond=millis * 1000)
 
 
-def check_transfer(blocks, send_name, receive_name, sender_prior, receiver_prior):
+def check_transfer(case, blocks, send_name, receive_name, sender_prior, receiver_prior):
     send, receive = blocks[send_name], blocks[receive_name]
     native.need(send['type'] == 'SEND' and receive['type'] == 'RECEIVE', 'expected SEND and RECEIVE')
     native.need(same_hash(send['receiverPublicKey'], receive['publicKey']), 'recipient key mismatch')
-    native.need(same_hash(receive['sendHash'], HASHES[send_name]), 'receive source mismatch')
-    native.need(same_hash(send['previous'], HASHES[sender_prior])
-                and same_hash(receive['previous'], HASHES[receiver_prior]), 'predecessor hash mismatch')
-    native.need(native.number(send['amount']) == FEE
+    native.need(same_hash(receive['sendHash'], case.hashes[send_name]), 'receive source mismatch')
+    native.need(same_hash(send['previous'], case.hashes[sender_prior])
+                and same_hash(receive['previous'], case.hashes[receiver_prior]), 'predecessor hash mismatch')
+    native.need(native.number(send['amount']) == case.fee
                 == -native.delta(send, blocks[sender_prior])
                 == native.delta(receive, blocks[receiver_prior]), 'amount or balance delta mismatch')
 
 
-def check_refund(task, blocks):
-    native.need(task['taskId'] == TASK and task['state'] == 'CANCELLED' and task['asset'] == 'ATTO'
-                and native.number(task['feeAtomic']) == FEE, 'public task state or fee mismatch')
-    check_transfer(blocks, 'fee_send', 'fee_receive', 'requester_before_fee', 'treasury_before_fee')
-    check_transfer(blocks, 'refund_send', 'refund_receive', 'fee_receive', 'fee_send')
+def check_refund(case, task, blocks):
+    native.need(task['taskId'] == case.task and task['state'] == 'CANCELLED' and task['asset'] == 'ATTO'
+                and native.number(task['feeAtomic']) == case.fee, 'public task state or fee mismatch')
+    check_transfer(case, blocks, 'fee_send', 'fee_receive', 'requester_before_fee', 'treasury_before_fee')
+    check_transfer(case, blocks, 'refund_send', 'refund_receive', case.refund_send_prior, case.refund_receive_prior)
+    native.need(same_hash(blocks['fee_send']['publicKey'], blocks['refund_receive']['publicKey'])
+                and same_hash(blocks['fee_receive']['publicKey'], blocks['refund_send']['publicKey']),
+                'refund does not reverse the fee accounts')
     closed = datetime.fromisoformat(task['closedAt'].replace('Z', '+00:00'))
     native.need(utc(blocks['fee_send']['timestamp']) <= utc(blocks['fee_receive']['timestamp']) <= closed
                 <= utc(blocks['refund_send']['timestamp']) <= utc(blocks['refund_receive']['timestamp']),
                 'unexpected fee, cancellation or refund timeline')
-    return FEE
+    return case.fee
 
 
-def load_evidence(path):
+def load_evidence(case, path):
     if path is None:
-        return (native.read(f'{native.API}/v1/tasks/{TASK}'),
-                {name: native.transaction(hash_) for name, hash_ in HASHES.items()})
+        return (native.read(f'{native.API}/v1/tasks/{case.task}'),
+                {name: native.transaction(hash_) for name, hash_ in case.hashes.items()})
     with path.open('rb') as stream:
         payload = stream.read(64_001)
     native.need(len(payload) <= 64_000, 'oversized refund evidence')
     bundle = native.parse(payload)
     native.need(bundle['schema'] == 'pactrover-atto-fee-refund-v1', 'unknown refund evidence schema')
     txs = bundle['transactions']
-    native.need(isinstance(txs, dict) and txs.keys() == HASHES.keys(), 'wrong refund evidence block set')
+    native.need(isinstance(txs, dict) and txs.keys() == case.hashes.keys(), 'wrong refund evidence block set')
     return bundle['task'], txs
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--case', choices=CASES, default='code-count', help='pinned refund case (default: code-count)')
     parser.add_argument('--tamper-checks', action='store_true', help='reject five in-memory changes')
     parser.add_argument('--evidence-file', type=Path, help='replay a saved case without any network requests')
     args = parser.parse_args()
-    task, txs = load_evidence(args.evidence_file)
-    blocks = {name: native.verify_block(tx, HASHES[name]) for name, tx in txs.items()}
-    refunded = check_refund(task, blocks)
+    case = CASES[args.case]
+    hashes = case.hashes
+    task, txs = load_evidence(case, args.evidence_file)
+    blocks = {name: native.verify_block(tx, hashes[name]) for name, tx in txs.items()}
+    refunded = check_refund(case, task, blocks)
     negative = []
     if args.tamper_checks:
         reject = native.rejected
         bad_tx = dict(txs['refund_send'], signature=native.flip_hex(txs['refund_send']['signature']))
         negative.append(reject('changed refund signature', 'Ed25519 verification failed',
-                               native.verify_block, bad_tx, HASHES['refund_send']))
+                               native.verify_block, bad_tx, hashes['refund_send']))
         negative.append(reject('wrong listing fee', 'public task state or fee mismatch', check_refund,
-                               dict(task, feeAtomic='0'), blocks))
+                               case, dict(task, feeAtomic='0'), blocks))
         for name, field, value, label, error in (
-            ('refund_receive', 'sendHash', HASHES['fee_send'], 'wrong refund source', 'receive source mismatch'),
-            ('refund_receive', 'previous', HASHES['fee_receive'], 'wrong refund predecessor',
+            ('refund_receive', 'sendHash', hashes['fee_send'], 'wrong refund source', 'receive source mismatch'),
+            ('refund_receive', 'previous', hashes['fee_receive'], 'wrong refund predecessor',
              'predecessor hash mismatch'),
             ('refund_receive', 'balance', native.number(blocks['refund_receive']['balance']) - 1,
              'wrong requester balance', 'amount or balance delta mismatch'),
         ):
             changed = dict(blocks, **{name: dict(blocks[name], **{field: value})})
-            negative.append(reject(label, error, check_refund, task, changed))
+            negative.append(reject(label, error, check_refund, case, task, changed))
     print(json.dumps({
-        'task_id': TASK, 'task_state': task['state'], 'network': 'LIVE', 'atomic_per_atto': 1_000_000_000,
-        'fee_paid_atomic': str(FEE), 'refund_credited_atomic': str(refunded),
+        'task_id': case.task, 'task_state': task['state'], 'network': 'LIVE', 'atomic_per_atto': 1_000_000_000,
+        'fee_paid_atomic': str(case.fee), 'refund_credited_atomic': str(refunded),
         'refund_credit_block_timestamp_utc': utc(blocks['refund_receive']['timestamp']).isoformat(),
-        'native_signatures_verified': len(blocks), 'blocks': HASHES,
+        'native_signatures_verified': len(blocks), 'blocks': hashes,
         'signed_platform_refund_statement_checked': False, 'independent_consensus_checked': False,
         'rejected_tamper_checks': negative,
     }, indent=2))

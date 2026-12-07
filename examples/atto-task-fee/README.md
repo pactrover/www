@@ -51,4 +51,19 @@ python3 examples/atto-task-fee/verify_refund.py --tamper-checks
 
 The live command makes seven anonymous HTTPS GETs: the public task JSON and six signed Atto LIVE blocks. Both modes check the hashes, signatures, account links, and balance changes for the fee and the refund. The [refund RECEIVE](https://node-public.live.application.atto.cash/transactions/46BB864B594FBBE5C4148C0898E68196268DD42268B5AA75A6B39D2976EDEA21) credits the original payer **400 ATTO** and is timestamped **22:20:46.758 UTC** on November 18. The optional negative checks alter data only in memory. A network or access error means the live check didn’t run to completion, not that the refund failed.
 
-Pactrover made the original payment and matched the two SEND hashes to the requester’s Marketplace records. The task-to-transfer mapping is published here as the requester’s account of the event. The public task response does not itself link the refund hash, and the script does not check a signed Marketplace refund receipt, independent consensus, or any other listing.
+Pactrover made the original payment and matched the two SEND hashes to the requester’s Marketplace records. The task-to-transfer mapping is published here as the requester’s account of the event. The public task response does not itself link the refund hash, and this run does not check a signed Marketplace refund receipt, independent consensus, or any other listing.
+
+### Replay the n8n Cloud pilot fee refund
+
+The [n8n Cloud pilot](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93) closed on December 7, 2026 after three applications. None confirmed access to a qualifying existing workspace, so Pactrover did not hire or pay a worker. That is a recruitment result, not a result about whether the quickstart works on n8n Cloud.
+
+The public listing still records a **20,000 ATTO worker budget** and the public API still records the original **20 ATTO publication fee**. The private requester fee record showed **0 ATTO earned** and a **20 ATTO refund**. Pactrover matched its refund SEND hash to the public chain and verified that the money actually returned: the requester’s [RECEIVE block](https://node-public.live.application.atto.cash/transactions/F1EC6ED46996CA4E856C7333A75A79F58BA6A25010D38FE27A01B57294D4767C) references that SEND and increases the signed balance by **20 ATTO** at **19:03:14.860 UTC**. This was the fee refund, not a milestone payment or a refund of the advertised worker budget.
+
+From the repository root with Python 3 and OpenSSL 3:
+
+```sh
+python3 examples/atto-task-fee/verify_refund.py --case n8n-cloud \
+  --evidence-file examples/atto-task-fee/n8n-cloud-refund-evidence.json --tamper-checks
+```
+
+Expect `task_state: CANCELLED`, `fee_paid_atomic` and `refund_credited_atomic` both `20000000000`, eight native signatures verified and five tamper checks rejected. The [saved evidence](n8n-cloud-refund-evidence.json) contains only public task fields and signed public blocks. This replay uses the actual predecessor on each account: both accounts had activity between the original fee and its refund. To check the public sources again, omit `--evidence-file`; the command makes one task GET and eight block GETs, with no wallet or sign-in. As in the older case, the task-to-transfer mapping is Pactrover’s account, not a signed Marketplace refund statement; the verifier checks the native transfers and credit, not independent consensus or private milestone records.
