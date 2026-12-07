@@ -17,6 +17,8 @@ PUBLICATION_BUNDLE = HERE / 'nano-service-publication.json'
 PUBLICATION_CASE = 'nano-service-publication'
 SERVICE_BUY_BUNDLE = HERE / 'nano-service-buy-task-reward.json'
 SERVICE_BUY_CASE = 'nano-service-buy-task-reward'
+DEBIT_BUNDLE = HERE / 'gta6-hidden-gems-debit.json'
+DEBIT_CASE = 'gta6-hidden-gems-debit'
 SECOND_RPC = 'https://rpc.nano-gpt.com'
 SEND_HASH = '46A52556441A42270EFFF7FFA7829A0A3A92AC41305199DE3AF8C5A8E65F1780'
 BLOCKED = 'offline replay attempted Python networking'
@@ -158,11 +160,47 @@ class ReplayTest(unittest.TestCase):
         self.assertIs(proof['representativeVotesChecked'], False)
         self.assertEqual(len(proof['negativeChecks']), 7)
 
+    def test_verified_sender_debit_does_not_count_as_worker_credit(self):
+        result = self.replay(DEBIT_BUNDLE, '--case', DEBIT_CASE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['evidenceMode'], 'offline')
+        self.assertIs(proof['marketplaceSignatureVerified'], True)
+        self.assertEqual(proof['senderDebitRaw'], '7000000000000000000000000000000')
+        self.assertEqual(proof['stateBlockHashesRecomputed'], 2)
+        self.assertEqual(proof['nativeSignaturesVerified'], 2)
+        self.assertIs(proof['confirmedReported'], True)
+        self.assertIs(proof['representativeVotesChecked'], False)
+        self.assertIs(proof['recipientCreditChecked'], False)
+        self.assertIsNone(proof['receiveHashReported'])
+        self.assertIsNone(proof['workerCreditRaw'])
+        self.assertIsNone(proof['workerCreditXNO'])
+        self.assertEqual(len(proof['negativeChecks']), 5)
+
+    def test_reported_receive_hash_is_only_a_hint(self):
+        evidence = json.loads(DEBIT_BUNDLE.read_bytes())
+        send = '8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1'
+        synthetic = '11' * 32
+        for blocks in evidence['rpcBlocks'].values():
+            blocks[send]['receive_hash'] = synthetic
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'hint.json'
+            path.write_text(json.dumps(evidence), encoding='utf-8')
+            result = self.replay(path, '--case', DEBIT_CASE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['receiveHashReported'], synthetic)
+        self.assertIs(proof['recipientCreditChecked'], False)
+        self.assertIsNone(proof['workerCreditRaw'])
+        self.assertIsNone(proof['workerCreditXNO'])
+
     def test_bundles_cannot_be_swapped_between_cases(self):
         swaps = ((BUNDLE, ('--case', REPORT_CASE)), (REPORT_BUNDLE, ()),
                  (PUBLICATION_BUNDLE, ()), (BUNDLE, ('--case', PUBLICATION_CASE)),
                  (PUBLICATION_BUNDLE, ('--case', SERVICE_BUY_CASE)),
-                 (SERVICE_BUY_BUNDLE, ('--case', PUBLICATION_CASE)))
+                 (SERVICE_BUY_BUNDLE, ('--case', PUBLICATION_CASE)),
+                 (DEBIT_BUNDLE, ()), (BUNDLE, ('--case', DEBIT_CASE)))
         for bundle, args in swaps:
             with self.subTest(bundle=bundle.name):
                 result = self.replay(bundle, *args)

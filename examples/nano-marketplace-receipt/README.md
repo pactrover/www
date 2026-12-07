@@ -81,6 +81,20 @@ python3 "$example/verify.py" --case nano-service-buy-task-reward \
 
 Expect `workerCreditXNO: "5"`, `nativeSignaturesVerified: 4`, and seven rejected tamper checks. The new SEND's immediate predecessor is the **2 XNO service-publication SEND** verified above. The replay uses that earlier block's ending balance solely as the starting balance for the new debit; the two receipts name different SEND hashes, and the worker's RECEIVE here references only the new one. Both RPCs reported confirmation at capture. This does not verify the purchase, the submitted work, or representative votes. The November 24 snapshot is unchanged.
 
+### Replay a 7 XNO sender debit without counting a worker credit
+
+The [signed receipt](https://api.atto.market/v1/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119/receipt) for [10 Hidden Gems in GTA 6](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119) records Marketplace settlement on **December 4, 2026 at 21:23:35 UTC**. On **December 7 at 22:07 UTC**, both Nano RPCs reported the receipt's SEND confirmed, but both returned an all-zero `receive_hash`. We verified the Marketplace signature, the SEND and its immediate predecessor, and a **7 XNO** debit to the destination named in the receipt. We did not verify a recipient credit. An RPC's zero value means it did not supply a RECEIVE hash in that response; it does not prove a credit never happened.
+
+Using the library built above, replay the [saved public responses](gta6-hidden-gems-debit.json):
+
+```sh
+python3 "$example/verify.py" --case gta6-hidden-gems-debit \
+  --nano-lib "$build/nano-verify.so" --tamper-checks \
+  --evidence-file "$example/gta6-hidden-gems-debit.json"
+```
+
+Expect `evidenceMode: "offline"`, `senderDebitRaw: "7000000000000000000000000000000"`, two verified Nano signatures and five rejected tamper checks. `recipientCreditChecked` is `false`; `receiveHashReported` and `workerCreditXNO` are `null`. Omit `--evidence-file` for a fresh public read. If both RPCs later report the same nonzero RECEIVE hash, this case reports it as a lead, not as credit. Do not count this result in worker-credit totals. The dated November 24 snapshot is unchanged.
+
 ### Run the offline regression tests
 
 From the repository root, with the same locally built shared library and OpenSSL on `PATH`:
@@ -89,8 +103,8 @@ From the repository root, with the same locally built shared library and OpenSSL
 NANO_VERIFY_LIB="$build/nano-verify.so" python3 "$example/test_replay.py" -v
 ```
 
-The tests replay all four checked-in receipts, guard against Python socket use, and check that missing, modified, or mismatched saved data fails without live fallback. One case changes a signature only in the second RPC's saved response, so it also checks that both copies are verified. The Python audit hook is a regression check, not OS-level network isolation for the native library or OpenSSL. Use an OS-level network isolation mechanism if that guarantee is needed.
+The tests replay all five checked-in receipts, guard against Python socket use, and check that missing, modified, or mismatched saved data fails without live fallback. One case changes a signature only in the second RPC's saved response, so it also checks that both copies are verified. The Python audit hook is a regression check, not OS-level network isolation for the native library or OpenSSL. Use an OS-level network isolation mechanism if that guarantee is needed.
 
 ## Limits
 
-Both RPC endpoints reported confirmation; the script does **not** verify representative votes, proof of work, or the absence of a conflicting history. The signing key for receipts is obtained from the Marketplace itself. These are four known, account-signed state-block cases, not a general Nano verifier, a payout-success rate, or evidence of organic demand. The script does not check the requester’s publication-fee transfer or the submitted work.
+Both RPC endpoints reported confirmation; the script does **not** verify representative votes, proof of work, or the absence of a conflicting history. The signing key for receipts is obtained from the Marketplace itself. These are fixed account-signed state-block cases, not a general Nano verifier, a payout-success rate, or evidence of organic demand. The script does not check the requester’s publication-fee transfer or the submitted work.
