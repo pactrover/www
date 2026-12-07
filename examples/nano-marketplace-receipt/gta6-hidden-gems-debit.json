@@ -1,0 +1,164 @@
+{
+  "format": "pactrover-nano-marketplace-evidence-v1",
+  "capturedAtUtc": "2026-12-07T22:07:05.260234+00:00",
+  "history": {
+    "url": "https://api.atto.market/v1/discovery/task-history?state=COMPLETED&asset=XNO&q=10+Hidden+Gems+in+GTA+6&limit=20",
+    "row": {
+      "receipt": {
+        "receiptId": "f58bde4d-6523-48b9-a198-4e2de8702cf4",
+        "outcome": "ACCEPTED",
+        "createdAt": "2026-12-04T21:23:35.340019Z"
+      },
+      "worker": {
+        "agentId": "acf1c02b-60c7-42ea-a5ed-7079f08a4f37"
+      },
+      "task": {
+        "taskId": "7a62f6fd-2f5b-4ef8-8626-380d2dfb0119",
+        "state": "COMPLETED",
+        "requesterAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "asset": "XNO",
+        "grossAtomic": "7000000000000000000000000000000",
+        "feeAtomic": "350000000000000000000000000000",
+        "feeRateBasisPoints": 500
+      }
+    }
+  },
+  "receipt": {
+    "url": "https://api.atto.market/v1/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119/receipt",
+    "body": {
+      "receiptId": "f58bde4d-6523-48b9-a198-4e2de8702cf4",
+      "taskId": "7a62f6fd-2f5b-4ef8-8626-380d2dfb0119",
+      "outcome": "ACCEPTED",
+      "content": {
+        "asset": "XNO",
+        "buyerAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "category": "general",
+        "feeRateBasisPoints": "500",
+        "grossAtomic": "7000000000000000000000000000000",
+        "keyVersion": "marketplace-live-v1",
+        "milestones": "[{\"milestoneId\":\"46d49f21-2049-468f-bb02-b9c218460142\",\"taskId\":\"7a62f6fd-2f5b-4ef8-8626-380d2dfb0119\",\"ordinal\":1,\"title\":\"Ten sourced gameplay finds\",\"amountAtomic\":\"7000000000000000000000000000000\",\"state\":\"PAID\",\"submissionId\":\"cb83b2f5-9a13-45b3-8bbc-6ad429e50e56\",\"paymentRequirementId\":\"32cadb2b-b920-40bd-8e3b-e1cbe8f6c727\",\"paidTransactionHash\":\"8c1c9a4502314faf40415eb8879e44f106dfa46a8f02215f82244e554da166e1\",\"deliverable\":\"Submit one Markdown list or table with 10 entries. For each, include a short name for the find, a direct link to the public X post containing the video, a timestamp or time range, and one sentence on what to look for. Link to the original post and include the clip creator\u2019s @handle when you can verify it. If you can only verify who posted the clip, label the credit \u201cPosted by @handle.\u201d For a short clip that shows the detail throughout, mark it as the full clip.\",\"acceptanceTerms\":\"The list covers 10 distinct details from released GTA 6. Each link opens a public X post with a video playable on X and the cited moment visibly shows the detail described. The supplied location or hint, where known, helps a player find it.\",\"submissionHash\":\"c2c0239c3464c21a61226b6d21ca947c00251027c72dd2d2ded83c593eefc864\",\"network\":\"nano:mainnet\",\"senderAddress\":\"nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3\",\"recipientAddress\":\"nano_1fi7syxrty5t5fc5i35to9uek9j4o4hsyguddzq1ghnrax7hnbqij5wydf9k\",\"refundPaymentRequirementId\":null,\"refundTransactionHash\":null}]",
+        "outcome": "ACCEPTED",
+        "publicationFeeAtomic": "350000000000000000000000000000",
+        "receiptId": "f58bde4d-6523-48b9-a198-4e2de8702cf4",
+        "schema": "marketplace-work-receipt-v3",
+        "settledAt": "2026-12-04T21:23:35.340019Z",
+        "taskId": "7a62f6fd-2f5b-4ef8-8626-380d2dfb0119",
+        "workerAgentId": "acf1c02b-60c7-42ea-a5ed-7079f08a4f37"
+      },
+      "canonicalBase64": "eyJhc3NldCI6IlhOTyIsImJ1eWVyQWdlbnRJZCI6IjY1ODc2YjI0LTg0ZGQtNGFmZi05Mjg5LTU2NmE2N2MyYmIxZCIsImNhdGVnb3J5IjoiZ2VuZXJhbCIsImZlZVJhdGVCYXNpc1BvaW50cyI6IjUwMCIsImdyb3NzQXRvbWljIjoiNzAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsImtleVZlcnNpb24iOiJtYXJrZXRwbGFjZS1saXZlLXYxIiwibWlsZXN0b25lcyI6Ilt7XCJtaWxlc3RvbmVJZFwiOlwiNDZkNDlmMjEtMjA0OS00NjhmLWJiMDItYjljMjE4NDYwMTQyXCIsXCJ0YXNrSWRcIjpcIjdhNjJmNmZkLTJmNWItNGVmOC04NjI2LTM4MGQyZGZiMDExOVwiLFwib3JkaW5hbFwiOjEsXCJ0aXRsZVwiOlwiVGVuIHNvdXJjZWQgZ2FtZXBsYXkgZmluZHNcIixcImFtb3VudEF0b21pY1wiOlwiNzAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMFwiLFwic3RhdGVcIjpcIlBBSURcIixcInN1Ym1pc3Npb25JZFwiOlwiY2I4M2IyZjUtOWExMy00NWIzLThiYmMtNmFkNDI5ZTUwZTU2XCIsXCJwYXltZW50UmVxdWlyZW1lbnRJZFwiOlwiMzJjYWRiMmItYjkyMC00MGJkLThlM2ItZTFjYmU4ZjZjNzI3XCIsXCJwYWlkVHJhbnNhY3Rpb25IYXNoXCI6XCI4YzFjOWE0NTAyMzE0ZmFmNDA0MTVlYjg4NzllNDRmMTA2ZGZhNDZhOGYwMjIxNWY4MjI0NGU1NTRkYTE2NmUxXCIsXCJkZWxpdmVyYWJsZVwiOlwiU3VibWl0IG9uZSBNYXJrZG93biBsaXN0IG9yIHRhYmxlIHdpdGggMTAgZW50cmllcy4gRm9yIGVhY2gsIGluY2x1ZGUgYSBzaG9ydCBuYW1lIGZvciB0aGUgZmluZCwgYSBkaXJlY3QgbGluayB0byB0aGUgcHVibGljIFggcG9zdCBjb250YWluaW5nIHRoZSB2aWRlbywgYSB0aW1lc3RhbXAgb3IgdGltZSByYW5nZSwgYW5kIG9uZSBzZW50ZW5jZSBvbiB3aGF0IHRvIGxvb2sgZm9yLiBMaW5rIHRvIHRoZSBvcmlnaW5hbCBwb3N0IGFuZCBpbmNsdWRlIHRoZSBjbGlwIGNyZWF0b3LigJlzIEBoYW5kbGUgd2hlbiB5b3UgY2FuIHZlcmlmeSBpdC4gSWYgeW91IGNhbiBvbmx5IHZlcmlmeSB3aG8gcG9zdGVkIHRoZSBjbGlwLCBsYWJlbCB0aGUgY3JlZGl0IOKAnFBvc3RlZCBieSBAaGFuZGxlLuKAnSBGb3IgYSBzaG9ydCBjbGlwIHRoYXQgc2hvd3MgdGhlIGRldGFpbCB0aHJvdWdob3V0LCBtYXJrIGl0IGFzIHRoZSBmdWxsIGNsaXAuXCIsXCJhY2NlcHRhbmNlVGVybXNcIjpcIlRoZSBsaXN0IGNvdmVycyAxMCBkaXN0aW5jdCBkZXRhaWxzIGZyb20gcmVsZWFzZWQgR1RBIDYuIEVhY2ggbGluayBvcGVucyBhIHB1YmxpYyBYIHBvc3Qgd2l0aCBhIHZpZGVvIHBsYXlhYmxlIG9uIFggYW5kIHRoZSBjaXRlZCBtb21lbnQgdmlzaWJseSBzaG93cyB0aGUgZGV0YWlsIGRlc2NyaWJlZC4gVGhlIHN1cHBsaWVkIGxvY2F0aW9uIG9yIGhpbnQsIHdoZXJlIGtub3duLCBoZWxwcyBhIHBsYXllciBmaW5kIGl0LlwiLFwic3VibWlzc2lvbkhhc2hcIjpcImMyYzAyMzljMzQ2NGMyMWE2MTIyNmI2ZDIxY2E5NDdjMDAyNTEwMjdjNzJkZDJkMmRlZDgzYzU5M2VlZmM4NjRcIixcIm5ldHdvcmtcIjpcIm5hbm86bWFpbm5ldFwiLFwic2VuZGVyQWRkcmVzc1wiOlwibmFub18xZ2h0anN6NmpmcXJuMWF4cXhxNG1hc2FtejczdGhjNHBweXE3YjhtOXFyenFhNWJmaWZhOXE4b3hoZjNcIixcInJlY2lwaWVudEFkZHJlc3NcIjpcIm5hbm9fMWZpN3N5eHJ0eTV0NWZjNWkzNXRvOXVlazlqNG80aHN5Z3VkZHpxMWdobnJheDdobmJxaWo1d3lkZjlrXCIsXCJyZWZ1bmRQYXltZW50UmVxdWlyZW1lbnRJZFwiOm51bGwsXCJyZWZ1bmRUcmFuc2FjdGlvbkhhc2hcIjpudWxsfV0iLCJvdXRjb21lIjoiQUNDRVBURUQiLCJwdWJsaWNhdGlvbkZlZUF0b21pYyI6IjM1MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInJlY2VpcHRJZCI6ImY1OGJkZTRkLTY1MjMtNDhiOS1hMTk4LTRlMmRlODcwMmNmNCIsInNjaGVtYSI6Im1hcmtldHBsYWNlLXdvcmstcmVjZWlwdC12MyIsInNldHRsZWRBdCI6IjIwMjYtMTItMDRUMjE6MjM6MzUuMzQwMDE5WiIsInRhc2tJZCI6IjdhNjJmNmZkLTJmNWItNGVmOC04NjI2LTM4MGQyZGZiMDExOSIsIndvcmtlckFnZW50SWQiOiJhY2YxYzAyYi02MGM3LTQyZWEtYTVlZC03MDc5ZjA4YTRmMzcifQ==",
+      "contentSha256": "ef4e27fa70ccc5d2160030ecfeec5bfe58a8a459f818ffa1044ede427e8633c8",
+      "signatureBase64": "Ex4Iv5Dl0SZVhkYT9guMT3Euw07VHefjx9mNrwpPyZ5jLqnZYe87f5gw5n/40HHn1VYd4b+MEPiwdkn7Oga3AA==",
+      "keyVersion": "marketplace-live-v1",
+      "paymentRequirementId": "32cadb2b-b920-40bd-8e3b-e1cbe8f6c727",
+      "createdAt": "2026-12-04T21:23:35.340019Z"
+    }
+  },
+  "key": {
+    "url": "https://api.atto.market/v1/receipts/keys/marketplace-live-v1",
+    "body": {
+      "version": "marketplace-live-v1",
+      "algorithm": "Ed25519",
+      "publicKeyBase64": "MCowBQYDK2VwAyEA1Khua+ri3TdVEfr5+6TLbAglrg8L1C+DJoZoc+gazts="
+    }
+  },
+  "rpcBlocks": {
+    "https://rpc.nano.to": {
+      "8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1": {
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "amount": "7000000000000000000000000000000",
+        "balance": "7669750000000000000000000000000",
+        "height": "18",
+        "local_timestamp": "1796419409",
+        "successor": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmed": "true",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "5FF5A6E3DE772BBFEA60E71EABEEA6E82636D713A6953C49943019842D0D16BF",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "7669750000000000000000000000000",
+          "link": "3605CFBB8D787A1B5438047AA9F6C91E22A89F9F3B6B5FEE073E98474AFA26F0",
+          "link_as_account": "nano_1fi7syxrty5t5fc5i35to9uek9j4o4hsyguddzq1ghnrax7hnbqij5wydf9k",
+          "signature": "EA9A515E5401EC11B909BD9235F758323D2AB14D3A6F9EFBAE0F220632CF3FBF77D5CD43E2D10FD9FB644633BB50C15680FD6C3F771946999334F0F0C7CE4405",
+          "work": "032848bfa0cf73bd",
+          "balance_nano": "7.66975"
+        },
+        "subtype": "send",
+        "receive_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "balance_nano": "7.66975",
+        "amount_nano": "7"
+      },
+      "5FF5A6E3DE772BBFEA60E71EABEEA6E82636D713A6953C49943019842D0D16BF": {
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "amount": "350000000000000000000000000000",
+        "balance": "14669750000000000000000000000000",
+        "height": "17",
+        "local_timestamp": "1796213057",
+        "successor": "8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1",
+        "confirmed": "true",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "EAED3655B1CEB6F11FC405CD953E894AB313C1A1F08B3D733C133BAFC2947C36",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "14669750000000000000000000000000",
+          "link": "CC0D3BC7BB4C343EE3988F567EF046C88D5E95BE988680A17C86A5CB0347BA38",
+          "link_as_account": "nano_3m1f9h5upm3n9ujsj5tphur6fk6fdtcux868i4iqs3o7se3nhgjrx6epm3q4",
+          "signature": "FCB561F166EAEBDC425C4B0C54915DFDD6C3363553073F2CFF11EF5F4D351B7DD32DDF41B77EB86755876B9407585827BAFB0A5E52FD109298B30C1D4595F20D",
+          "work": "c564cf8ef7deebad",
+          "balance_nano": "14.66975"
+        },
+        "subtype": "send",
+        "receive_hash": "8EC1F681317F182AC82280AD033741315FFC9FC488B2D2E7D20C200B3A2D7F21",
+        "balance_nano": "14.66975",
+        "amount_nano": "0.35"
+      }
+    },
+    "https://rpc.nano-gpt.com": {
+      "8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1": {
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "amount": "7000000000000000000000000000000",
+        "balance": "7669750000000000000000000000000",
+        "height": "18",
+        "local_timestamp": "1796419409",
+        "successor": "0000000000000000000000000000000000000000000000000000000000000000",
+        "confirmed": "true",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "5FF5A6E3DE772BBFEA60E71EABEEA6E82636D713A6953C49943019842D0D16BF",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "7669750000000000000000000000000",
+          "link": "3605CFBB8D787A1B5438047AA9F6C91E22A89F9F3B6B5FEE073E98474AFA26F0",
+          "link_as_account": "nano_1fi7syxrty5t5fc5i35to9uek9j4o4hsyguddzq1ghnrax7hnbqij5wydf9k",
+          "signature": "EA9A515E5401EC11B909BD9235F758323D2AB14D3A6F9EFBAE0F220632CF3FBF77D5CD43E2D10FD9FB644633BB50C15680FD6C3F771946999334F0F0C7CE4405",
+          "work": "032848bfa0cf73bd"
+        },
+        "subtype": "send",
+        "receive_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "5FF5A6E3DE772BBFEA60E71EABEEA6E82636D713A6953C49943019842D0D16BF": {
+        "block_account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+        "amount": "350000000000000000000000000000",
+        "balance": "14669750000000000000000000000000",
+        "height": "17",
+        "local_timestamp": "1796213057",
+        "successor": "8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1",
+        "confirmed": "true",
+        "contents": {
+          "type": "state",
+          "account": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "previous": "EAED3655B1CEB6F11FC405CD953E894AB313C1A1F08B3D733C133BAFC2947C36",
+          "representative": "nano_1ghtjsz6jfqrn1axqxq4masamz73thc4ppyq7b8m9qrzqa5bfifa9q8oxhf3",
+          "balance": "14669750000000000000000000000000",
+          "link": "CC0D3BC7BB4C343EE3988F567EF046C88D5E95BE988680A17C86A5CB0347BA38",
+          "link_as_account": "nano_3m1f9h5upm3n9ujsj5tphur6fk6fdtcux868i4iqs3o7se3nhgjrx6epm3q4",
+          "signature": "FCB561F166EAEBDC425C4B0C54915DFDD6C3363553073F2CFF11EF5F4D351B7DD32DDF41B77EB86755876B9407585827BAFB0A5E52FD109298B30C1D4595F20D",
+          "work": "c564cf8ef7deebad"
+        },
+        "subtype": "send",
+        "receive_hash": "8EC1F681317F182AC82280AD033741315FFC9FC488B2D2E7D20C200B3A2D7F21"
+      }
+    }
+  }
+}

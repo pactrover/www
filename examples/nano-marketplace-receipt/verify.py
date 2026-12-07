@@ -34,7 +34,7 @@ class Case(NamedTuple):
     task: str
     query: str
     amount: int
-    hashes: tuple[str, str, str, str]
+    hashes: tuple[str, ...]
 
     @property
     def history_url(self):
@@ -48,7 +48,7 @@ class Case(NamedTuple):
 
 DEFAULT_CASE = 'hello-world-5'
 CASES = {
-    # Hash order: SEND, sender predecessor, RECEIVE, recipient predecessor.
+    # Hash order: SEND, sender predecessor, and optionally RECEIVE and its predecessor.
     DEFAULT_CASE: Case('e61c0cc0-641d-4414-ae76-9239dceff016', 'Hello World #5', 125 * 10**27, (
         '46A52556441A42270EFFF7FFA7829A0A3A92AC41305199DE3AF8C5A8E65F1780',
         '89F05620E0CBFEACF24DBC64241A6B20B598C07E8E039BE239955171BE35B0FE',
@@ -72,6 +72,10 @@ CASES = {
         '789A1D22315C874A7775B8B4081BF7022B63D4EC7A7305A078633C76E904F505',
         '6E0406CAD492ACDD8DE1A701D717399BB26595DA381C4F72405C25AD8D597276',
         '989D6F63C5FCF153B2A8A3B71C3445C0A4A64133DFE84E2A52B30027D695D1D8',
+    )),
+    'gta6-hidden-gems-debit': Case('7a62f6fd-2f5b-4ef8-8626-380d2dfb0119', '10 Hidden Gems in GTA 6', 7 * 10**30, (
+        '8C1C9A4502314FAF40415EB8879E44F106DFA46A8F02215F82244E554DA166E1',
+        '5FF5A6E3DE772BBFEA60E71EABEEA6E82636D713A6953C49943019842D0D16BF',
     )),
 }
 
@@ -205,21 +209,32 @@ def change(current, prior, a, b):
 
 
 def check_nano(case, entries, m, native_verify):
-    send_hash, sp, receive_hash, rp = case.hashes
+    send_hash, sp, *credit_hashes = case.hashes
     require(hex32(m['paidTransactionHash']) == hex32(send_hash), 'signed receipt names a different SEND')
-    s, s0, r, r0 = (entries[h] for h in case.hashes)
-    a, a0, b, b0 = (verify_block(entries[h], h, native_verify) for h in case.hashes)
+    s, s0 = entries[send_hash], entries[sp]
+    a = verify_block(s, send_hash, native_verify)
+    a0 = verify_block(s0, sp, native_verify)
     require(s['subtype'] == 'send' and a['account'] == m['senderAddress']
             and hex32(a['link']) == account_key(m['recipientAddress']), 'SEND destination mismatch')
+    require(hex32(a['previous']) == hex32(sp), 'predecessor hash mismatch')
+    require(-change(s, s0, a, a0) == integer(s['amount']) == case.amount, 'sender debit mismatch')
+    proof = {'sendHash': send_hash, 'sendPrevious': sp, 'senderDebitRaw': str(case.amount),
+             'confirmedReported': True, 'stateBlockHashesRecomputed': len(case.hashes),
+             'nativeSignaturesVerified': len(case.hashes)}
+    if not credit_hashes:
+        hint = hex32(s['receive_hash'])
+        return dict(proof, recipientCreditChecked=False, workerCreditRaw=None,
+                    receiveHashReported=hint.hex().upper() if any(hint) else None)
+    receive_hash, rp = credit_hashes
+    r, r0 = entries[receive_hash], entries[rp]
+    b = verify_block(r, receive_hash, native_verify)
+    b0 = verify_block(r0, rp, native_verify)
     require(r['subtype'] == 'receive' and b['account'] == m['recipientAddress']
             and hex32(b['link']) == hex32(send_hash), 'RECEIVE source mismatch')
     require(hex32(s['receive_hash']) == hex32(receive_hash), 'RPC reports a different RECEIVE')
-    require(hex32(a['previous']) == hex32(sp) and hex32(b['previous']) == hex32(rp), 'predecessor hash mismatch')
-    require(-change(s, s0, a, a0) == change(r, r0, b, b0) == integer(s['amount']) == integer(r['amount']) == case.amount,
-            'worker credit or sender debit mismatch')
-    return {'sendHash': send_hash, 'sendPrevious': sp, 'receiveHash': receive_hash, 'receivePrevious': rp,
-            'senderDebitRaw': str(case.amount), 'workerCreditRaw': str(case.amount), 'confirmedReported': True,
-            'stateBlockHashesRecomputed': 4, 'nativeSignaturesVerified': 4}
+    require(hex32(b['previous']) == hex32(rp), 'predecessor hash mismatch')
+    require(change(r, r0, b, b0) == integer(r['amount']) == case.amount, 'worker credit mismatch')
+    return dict(proof, receiveHash=receive_hash, receivePrevious=rp, workerCreditRaw=str(case.amount))
 
 
 def rejected(label, message, fn, *args):
@@ -299,11 +314,13 @@ def main():
             changed['contents']['signature'] = sig.hex()
             negatives.append(rejected(f'changed {label} signature', 'Nano signature verification failed',
                                       verify_block, changed, h, native_verify))
-        wrong = dict(m, paidTransactionHash=case.hashes[2])
+        wrong = dict(m, paidTransactionHash=case.hashes[1])
         negatives.append(rejected('wrong receipt-to-SEND link', 'signed receipt names a different SEND',
                                   check_nano, case, fetched[0], wrong, native_verify))
-    whole, fraction = divmod(integer(one['workerCreditRaw']), 10**30)
-    credit = f'{whole}.{fraction:030d}'.rstrip('0').rstrip('.')
+    credit = None
+    if one['workerCreditRaw'] is not None:
+        whole, fraction = divmod(integer(one['workerCreditRaw']), 10**30)
+        credit = f'{whole}.{fraction:030d}'.rstrip('0').rstrip('.')
     print(json.dumps({'observedAtUtc': observed_at, 'evidenceMode': mode,
                       'receiptUrl': case.receipt_url, 'receiptId': c['receiptId'],
                       'keyVersion': VERSION, 'marketplaceSettledAt': c['settledAt'],
