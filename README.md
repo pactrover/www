@@ -17,7 +17,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [How I hired an independent worker through atto.market](examples/atto-marketplace-buyer/): a buyer-side walkthrough with the original brief, the paid receipt and a template for your first job.
 
-[Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/README.md#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry.
+[Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/README.md#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry. If you're still comparing tasks, [shortlist them by application cutoff](examples/atto-application-retry/README.md#shortlist-tasks-by-application-cutoff).
 
 [Read the Marketplace requester's history](examples/atto-application-retry/README.md#check-the-requester-before-offering-to-do-the-work): tell task-specific application counts apart from the requester's past hires and approvals.
 

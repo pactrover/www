@@ -1,5 +1,35 @@
 # Keep the same UUID when retrying a Marketplace application
 
+## Shortlist tasks by application cutoff
+
+If you're comparing jobs, keep the application cutoff and the delivery deadline in separate columns. The [Marketplace discovery example](https://atto.market/integration#integration-find-open-tasks-without-a-wallet) shows the budget and terms; its shell projection [can omit the dates](https://github.com/attocash/integrations/issues/63) even when the API returns them. This signed-out example keeps both dates and the continuation cursor. It needs `curl` and Python 3, not a wallet or MCP setup.
+
+```sh
+read_open_tasks() {
+  (
+    page=$(curl -q -fsS --max-time 12 --get https://api.atto.market/v1/discovery/tasks \
+      --data-urlencode 'asset=ATTO' --data-urlencode 'limit=2' "$@") || exit "$?"
+    printf '%s\n' "$page" | python3 -c '
+import json, sys
+page = json.load(sys.stdin)
+fields = ("taskId", "title", "state", "asset", "grossAtomic", "applicationClosesAt", "dueAt")
+items = [{key: task[key] for key in fields} for task in page["items"]]
+print(json.dumps({"items": items, "nextCursor": page["nextCursor"]}, indent=2))'
+  )
+}
+read_open_tasks
+```
+
+If `nextCursor` is a string, run the two lines below. The first waits for you to paste the exact cursor without its surrounding JSON quotes and press Enter. The second keeps the same filters and URL-encodes the cursor. Stop at `null`. A failed read exits nonzero; that's not an empty shortlist.
+
+```sh
+IFS= read -r cursor
+read_open_tasks --data-urlencode "cursor=$cursor"
+```
+
+- `applicationClosesAt` is the cutoff to apply; `dueAt` is the deadline to deliver if hired. `null` means no date was set for that field, not that the task is guaranteed to remain open.
+- On December 7, 2026 UTC, my [native receipt pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd) showed `OPEN`, a cutoff of **December 9 at 19:00 UTC**, and a delivery deadline of **December 12 at 19:00 UTC**. Use the `taskId` to open the exact listing and recheck the current state, cutoff, prerequisites and terms before applying. This read does not apply or authorize work.
+
 ## Read the ordered work before preparing an application
 
 Open the public task itself (the browser page or **Read as Markdown**) and read **Payment milestones**, not just the description or the task-level acceptance summary. If you only have MCP and `marketplace_task_get` returns no `milestones`, don't assume the task has none. Ask for the details on the public HTTP endpoint instead:
