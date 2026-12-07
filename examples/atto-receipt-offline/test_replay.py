@@ -1,8 +1,9 @@
 """Exercise the public receipt replay with Python networking disabled."""
 import base64
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from email.message import Message
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import runpy
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 
 HERE = Path(__file__).resolve().parent
@@ -193,6 +195,93 @@ class ExactIdOfflineTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, '')
         self.assertIn('does not contain history streams', result.stderr)
+
+
+class CaptureEvidenceTest(unittest.TestCase):
+    task = ExactIdOfflineTest.task
+    opening = ExactIdOfflineTest.opening
+    main = staticmethod(runpy.run_path(str(VERIFY))['main'])
+
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.output = Path(directory) / 'new.json'
+        self.responses = json.loads(BUNDLE.read_bytes())['responses']
+        self.read_urls = []
+
+    def run_capture(self, *args):
+        def fake_read(url):
+            self.read_urls.append(url)
+            return self.responses[url]
+
+        out, err = StringIO(), StringIO()
+        argv = [str(VERIFY), *args, '--save-evidence', str(self.output)]
+        with patch.object(sys, 'argv', argv), patch.dict(self.main.__globals__, read=fake_read), \
+                redirect_stdout(out), redirect_stderr(err):
+            try:
+                self.main()
+            except SystemExit as exc:
+                return exc.code, out.getvalue(), err.getvalue()
+        return 0, out.getvalue(), err.getvalue()
+
+    def test_capture_then_replay_each_exact_id_mode(self):
+        for args, count, source in (
+            (('--public-task-signature', self.task), 2, BUNDLE),
+            (('--public-task-atto-debit', self.task), 4, BUNDLE),
+            (('--public-task-atto-credit', self.task, self.opening), 5, BUNDLE),
+            (('--public-task-atto-credit', 'a603eb38-df75-40c1-9821-b5f664bd5099',
+              'D14AD8417EDB259893758CE2250D25748FF9D71D2772A208ECA5DE11FDAB3BF0'),
+             6, HELLO_WORLD_4),
+        ):
+            with self.subTest(args=args):
+                self.responses = json.loads(source.read_bytes())['responses']
+                self.read_urls.clear()
+                code, out, err = self.run_capture(*args)
+                self.assertEqual((code, err), (0, ''))
+                bundle = json.loads(self.output.read_bytes())
+                self.assertEqual(bundle['schema'], 'pactrover-atto-receipt-evidence-v1')
+                self.assertTrue(bundle['capturedAtUtc'].endswith('+00:00'))
+                self.assertEqual(len(self.read_urls), count)
+                self.assertEqual(bundle['responses'], {url: self.responses[url] for url in self.read_urls})
+                self.assertTrue(all('/discovery/' not in url for url in bundle['responses']))
+                replayed = subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY), *args,
+                                           '--evidence-file', str(self.output)],
+                                          capture_output=True, text=True, timeout=30)
+                self.assertEqual((replayed.returncode, replayed.stderr), (0, ''))
+                self.assertEqual(json.loads(out) | {'evidenceMode': 'offline'}, json.loads(replayed.stdout))
+                self.output.unlink()
+
+    def test_invalid_signature_leaves_no_output(self):
+        receipt = self.responses[f'https://api.atto.market/v1/tasks/{self.task}/receipt']
+        receipt['contentSha256'] = '00' * 32
+        code, out, err = self.run_capture('--public-task-signature', self.task)
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('receipt content SHA-256 mismatch', err)
+        self.assertFalse(self.output.exists())
+
+    def test_capture_never_overwrites(self):
+        self.output.write_bytes(b'keep me')
+        code, out, err = self.run_capture('--public-task-atto-debit', self.task)
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('evidence file already exists', err)
+        self.assertEqual(self.output.read_bytes(), b'keep me')
+
+    def test_oversized_bundle_is_not_saved(self):
+        self.responses[f'https://api.atto.market/v1/tasks/{self.task}/receipt']['extra'] = 'a' * 512_000
+        code, out, err = self.run_capture('--public-task-signature', self.task)
+        self.assertEqual((code, out), (1, ''))
+        self.assertIn('oversized evidence bundle', err)
+        self.assertFalse(self.output.exists())
+
+    def test_unsupported_capture_modes_fail_before_public_reads(self):
+        for args in ((), ('--case', 'llmrt-node-count'),
+                     ('--public-task-atto-find-credit', self.task, '1', '1'),
+                     ('--public-task-signature', self.task, '--evidence-file', str(BUNDLE))):
+            with self.subTest(args=args):
+                code, out, err = self.run_capture(*args)
+                self.assertEqual((code, out), (2, ''))
+                self.assertIn('--save-evidence', err)
+                self.assertEqual(self.read_urls, [])
+                self.assertFalse(self.output.exists())
 
 
 class PublicReceiptFixture(unittest.TestCase):

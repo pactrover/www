@@ -16,6 +16,8 @@ Expect `evidenceMode: offline`, `senderDebitAtomic: "25000000000000"` (25,000 AT
 
 Use a saved bundle for the task you're checking: a missing response fails without a network fallback. The checks use the saved receipt and, when requested, the saved native blocks, not a fresh Marketplace listing or current network state. The bundles don't contain history streams, so `--public-task-atto-find-credit` is live-only. For the saved history-row comparison and in-memory tamper checks, use the worked cases below.
 
+For a task not covered by the examples, [save the public responses during a successful live check](../atto-receipt/README.md#save-public-responses-for-an-offline-replay) before going offline. Use the same task ID, verification mode and, for credit, the same separate block hash when replaying. An exact-ID capture doesn't contain the history row used by `--case`.
+
 ## LLMRT's code count
 
 After obtaining this repository, run from its root with Python 3 and OpenSSL 3:
