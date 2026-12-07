@@ -28,7 +28,7 @@ This mode supports accepted ATTO Live receipts under the same schema and key pin
 
 ## Verify recipient credit with a separate block hash
 
-If you already have the public hash of the recipient's `OPEN` or `RECEIVE`, pass it after the task UUID. Don't pass the sender's `SEND` hash again: the receipt supplies the `SEND`, not the block that claims it. If you have only the task ID, use the sender-debit check above and leave recipient credit unchecked.
+If you already have the public hash of the recipient's `OPEN` or `RECEIVE`, pass it after the task UUID. Don't pass the sender's `SEND` hash again: the receipt supplies the `SEND`, not the block that claims it. If you have only the task ID, you can [check a bounded range of recipient history](#look-for-recipient-credit-without-a-block-hash) or use the sender-debit check and leave recipient credit unchecked.
 
 ```sh
 python3 examples/atto-receipt/verify.py --public-task-atto-credit \
@@ -39,6 +39,21 @@ python3 examples/atto-receipt/verify.py --public-task-atto-credit \
 The command verifies the same receipt and sender debit, then verifies the supplied block's hash and signature. It requires the block to belong to the signed payment's recipient and to reference its exact `SEND`. For an `OPEN` it checks the initial signed balance; for a `RECEIVE` it also verifies the immediate predecessor and checks the signed balance increase. That credit must equal the sender debit. The command doesn't search recipient history or accept a same-amount transfer in place of the exact one.
 
 On December 7, 2026 UTC, the example returned `recipientCreditChecked: true` and `recipientCreditAtomic: "25000000000000"` for the [code-count payment's OPEN](#llmrts-code-count-credit-to-a-new-account). I also supplied the distinct `RECEIVE` hash from [Hello World #4](#hello-world-4-credit-to-an-existing-account); it verified `1000000000` atomic units (1 ATTO) across adjacent balances. Both ran on Linux with anonymous HTTPS reads only, not as part of the Windows/macOS pilot. The command has the same receipt support and limitations as the debit check (including no independent finality check). A missing or mismatched block is a verification failure, not proof that the recipient never received funds.
+
+## Look for recipient credit without a block hash
+
+If you know which range of the recipient's public account history to check, give the task UUID and two inclusive **recipient** heights. These are not heights on the sender's account. This example checks heights 1–3 for the website QA payment:
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-find-credit \
+  722bb017-f0f5-4085-8360-3521ba37c19d 1 3
+```
+
+After verifying the receipt and sender debit, the command derives the recipient from the verified `SEND` and reads the [public account transaction stream](https://github.com/attocash/node/blob/471c73c9eeef911a2d43beaa4c776dd58affae47/src/main/kotlin/cash/atto/node/transaction/TransactionController.kt) for at most 64 requested heights. It stops at the first `OPEN` or `RECEIVE` that references the exact `SEND`; it computes that block's hash, verifies its signature and checks the signed balance change. Earlier rows help locate the candidate but are not individually verified.
+
+On December 7, 2026 UTC, this command found and verified a `RECEIVE` at height 3 for **15,000 ATTO**. The window `1 2` exited 1: it saw two rows but did not check recipient credit. For the [25,000 ATTO code-count payment](#llmrts-code-count-credit-to-a-new-account), the window `1 1` found and verified the worker's `OPEN`. These were signed-out Linux runs using the public Marketplace API and ATTO node. They were not part of the native Windows/macOS pilot.
+
+A miss, timeout or unavailable endpoint is not proof of nonpayment. The stream can wait if the requested heights don't exist yet; this example times out on stalled I/O rather than tailing the account. It neither searches other heights nor verifies consensus finality, publication fees or later refunds. If you already have the credit hash, the exact-hash command avoids the history scan.
 
 ## Hello World #4: credit to an existing account
 

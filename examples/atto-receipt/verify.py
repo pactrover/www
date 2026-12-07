@@ -42,6 +42,7 @@ MARKETPLACE_KEY_SHA256 = '2ae2560719df3f6c3a0f4ee74766ea4d14283ac674a321bde16359
 EVIDENCE_SCHEMA = 'pactrover-atto-receipt-evidence-v1'
 SCHEMA = 'marketplace-work-receipt-v3'
 ED25519_SPKI_PREFIX = bytes.fromhex('302a300506032b6570032100')
+MAX_CREDIT_SCAN_HEIGHTS = 64
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -216,7 +217,11 @@ def public_atto_credit(task_id, credit_hash, load=read):
     # Validate the caller's exact input before any public read.
     hex_bytes(credit_hash, 32)
     result, milestone, send = verified_atto_debit(task_id, load)
-    credit = verify_block(transaction(credit_hash, load), credit_hash)
+    return checked_credit(result, milestone, send, credit_hash, transaction(credit_hash, load), load)
+
+
+def checked_credit(result, milestone, send, credit_hash, tx, load):
+    credit = verify_block(tx, credit_hash)
     need(credit['type'] in ('OPEN', 'RECEIVE'), 'expected an OPEN or RECEIVE credit block')
     link_payment(milestone, send, credit, credit['type'])
     amount, blocks = credit_balance_change(credit, load)
@@ -225,6 +230,49 @@ def public_atto_credit(task_id, credit_hash, load=read):
         'creditHash': credit_hash.upper(), 'creditType': credit['type'], 'creditHeight': number(credit['height']),
         'recipientCreditChecked': True, 'recipientCreditAtomic': str(amount),
         'nativeBlockHashesAndSignaturesVerified': result['nativeBlockHashesAndSignaturesVerified'] + blocks,
+    }
+
+
+def credit_history(url):
+    try:
+        return build_opener(NoRedirect()).open(url, timeout=8)
+    except HTTPError as error:
+        error.close()
+        raise
+
+
+def public_atto_find_credit(task_id, first, last, load=read, open_history=credit_history):
+    first, last = number(first), number(last)
+    need(1 <= first <= last and last - first < MAX_CREDIT_SCAN_HEIGHTS,
+         f'expected a positive height range of at most {MAX_CREDIT_SCAN_HEIGHTS} blocks')
+    result, milestone, send = verified_atto_debit(task_id, load)
+    recipient = hex_bytes(send['receiverPublicKey'], 32)
+    source = hex_bytes(result['sendHash'], 32)
+    query = urlencode({'fromHeight': first, 'toHeight': last})
+    url = f'{NODE}/accounts/{recipient.hex().upper()}/transactions/stream?{query}'
+    scanned = 0
+    candidate = None
+    with open_history(url) as stream:
+        for height in range(first, last + 1):
+            line = stream.readline(16_385)
+            if not line:
+                break
+            need(len(line) <= 16_384 and line.endswith(b'\n'), 'oversized or incomplete history row')
+            tx = parse(line)
+            block = tx['block']
+            need(hex_bytes(block['publicKey'], 32) == recipient and number(block['height']) == height,
+                 'recipient history has an unexpected account or height')
+            scanned += 1
+            if block['type'] in ('OPEN', 'RECEIVE') and hex_bytes(block['sendHash'], 32) == source:
+                candidate = tx
+                break
+    if candidate is None:
+        raise ValueError(f'no matching credit in {scanned} observed rows (requested heights '
+                         f'{first} through {last}); recipient credit not checked')
+    credit_hash = block_digest(candidate['block']).hex().upper()
+    return checked_credit(result, milestone, send, credit_hash, candidate, load) | {
+        'recipientHistoryFromHeight': first, 'recipientHistoryToHeight': last,
+        'recipientHistoryRowsScanned': scanned,
     }
 
 
@@ -258,8 +306,7 @@ def address(key):
     return 'atto://' + base64.b32encode(payload + checksum).decode().lower().rstrip('=')
 
 
-def verify_block(tx, expected_hash):
-    b = tx['block']
+def block_digest(b):
     need(b['network'] == 'LIVE' and b['algorithm'] == 'V1' and number(b['version']) == 0,
          'only LIVE V1 blocks at version 0 are supported')
     pk = hex_bytes(b['publicKey'], 32)
@@ -286,9 +333,14 @@ def verify_block(tx, expected_hash):
     else:
         raise ValueError('only OPEN, SEND and RECEIVE are supported')
     raw = bytes([code, 0, 0, 0, 0]) + pk + body
-    digest = hashlib.blake2b(raw, digest_size=32).digest()
+    return hashlib.blake2b(raw, digest_size=32).digest()
+
+
+def verify_block(tx, expected_hash):
+    b = tx['block']
+    digest = block_digest(b)
     need(digest == hex_bytes(expected_hash, 32), 'native block hash mismatch')
-    verify_signature(ED25519_SPKI_PREFIX + pk, hex_bytes(tx['signature'], 64), digest)
+    verify_signature(ED25519_SPKI_PREFIX + hex_bytes(b['publicKey'], 32), hex_bytes(tx['signature'], 64), digest)
     return b
 
 
@@ -353,11 +405,13 @@ def main():
                        help='verify the signed receipt and one ATTO sender debit by exact task UUID')
     modes.add_argument('--public-task-atto-credit', nargs=2, metavar=('TASK_ID', 'CREDIT_HASH'),
                        help='verify an ATTO payment using the public task UUID and a separate OPEN or RECEIVE hash')
+    modes.add_argument('--public-task-atto-find-credit', nargs=3, metavar=('TASK_ID', 'FROM_HEIGHT', 'TO_HEIGHT'),
+                       help='look for and verify ATTO credit in a bounded window of recipient heights')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path, help='replay stored responses; never fetch missing entries')
     args = ap.parse_args()
-    if any((args.public_task_signature is not None, args.public_task_atto_debit is not None,
-            args.public_task_atto_credit is not None)):
+    if any(mode is not None for mode in (args.public_task_signature, args.public_task_atto_debit,
+                                         args.public_task_atto_credit, args.public_task_atto_find_credit)):
         if args.evidence_file is not None or args.tamper_checks:
             ap.error('--evidence-file and --tamper-checks are for worked native payment examples')
         try:
@@ -365,8 +419,10 @@ def main():
                 result = public_task_signature(args.public_task_signature)
             elif args.public_task_atto_debit is not None:
                 result = public_atto_debit(args.public_task_atto_debit)
-            else:
+            elif args.public_task_atto_credit is not None:
                 result = public_atto_credit(*args.public_task_atto_credit)
+            else:
+                result = public_atto_find_credit(*args.public_task_atto_find_credit)
             print(json.dumps(result, indent=2))
         except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
             ap.exit(1, f'Task receipt not verified: {err}\n')

@@ -319,5 +319,72 @@ class PublicCreditTest(PublicNativeFixture):
         self.assertIn('expected exactly 32 bytes of hex', cli.stderr)
 
 
+class PublicCreditSearchTest(PublicNativeFixture):
+    opening = PublicCreditTest.opening
+
+    def setUp(self):
+        super().setUp()
+        self.streams = []
+
+    def scan(self, task, first, last, *rows, raw=b''):
+        def open_history(url):
+            self.streams.append(url)
+            return BytesIO(b''.join(json.dumps(row).encode() + b'\n' for row in rows) + raw)
+        return self.verifier['public_atto_find_credit'](task, first, last, self.lookup, open_history)
+
+    def test_derives_open_hash_and_stops_before_reading_later_rows(self):
+        tx = self.responses[self.node + self.opening]
+        result = self.scan(self.task, '1', '64', tx, raw=b'not JSON\n')
+        recipient = self.responses[self.node + self.send]['block']['receiverPublicKey'].upper()
+        self.assertEqual(self.streams, ['https://node-public.live.application.atto.cash/accounts/'
+                                       f'{recipient}/transactions/stream?fromHeight=1&toHeight=64'])
+        self.assertEqual(self.lookups, [self.receipt_url, self.key_url, self.node + self.send,
+                                       self.node + self.previous])
+        self.assertEqual((result['creditHash'], result['creditType'], result['recipientHistoryRowsScanned']),
+                         (self.opening, 'OPEN', 1))
+        self.assertEqual(result['recipientCreditAtomic'], '25000000000000')
+        self.assertIs(result['recipientCreditChecked'], True)
+        self.assertIs(result['consensusIndependentlyVerified'], False)
+
+    def test_finds_receive_after_an_earlier_row_and_checks_predecessor(self):
+        self.responses.update(json.loads(HELLO_WORLD_4.read_bytes())['responses'])
+        task, _, _, credit = self.verifier['CASES']['hello-world']
+        previous_url = self.node + PublicCreditTest.receive_predecessor
+        result = self.scan(task, '10', '11', self.responses[previous_url], self.responses[self.node + credit])
+        self.assertEqual(self.lookups[-1], previous_url)
+        self.assertEqual((result['creditHash'], result['creditType'], result['creditHeight']),
+                         (credit, 'RECEIVE', 11))
+        self.assertEqual((result['recipientCreditAtomic'], result['recipientHistoryRowsScanned'],
+                          result['nativeBlockHashesAndSignaturesVerified']), ('1000000000', 2, 4))
+
+    def test_bad_windows_fail_before_network_reads(self):
+        for first, last in [('1', '65'), ('0', '1'), ('2', '1'), ('01', '2'), ('1', '18446744073709551616')]:
+            with self.subTest(first=first, last=last), self.assertRaises(ValueError):
+                self.scan(self.task, first, last)
+        self.assertEqual((self.lookups, self.streams), ([], []))
+
+    def test_miss_reports_only_observed_rows_and_rejects_wrong_source(self):
+        tx = deepcopy(self.responses[self.node + self.opening])
+        tx['block']['sendHash'] = '00' * 32
+        with self.assertRaisesRegex(ValueError, 'no matching credit in 1 observed rows.*credit not checked'):
+            self.scan(self.task, '1', '2', tx)
+
+    def test_rejects_invalid_candidate_signature(self):
+        tx = dict(self.responses[self.node + self.opening], signature='00' * 64)
+        with self.assertRaisesRegex(ValueError, 'Ed25519 verification failed'):
+            self.scan(self.task, '1', '1', tx)
+
+    def test_rejects_unexpected_recipient_or_height(self):
+        tx = deepcopy(self.responses[self.node + self.opening])
+        for field, altered in [('height', 2), ('publicKey', '00' * 32)]:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'unexpected account or height'):
+                self.scan(self.task, '1', '1', dict(tx, block=dict(tx['block'], **{field: altered})))
+
+    def test_rejects_truncated_or_oversized_row(self):
+        for raw in [b'{"block":', b' ' * 16_384 + b'\n']:
+            with self.subTest(size=len(raw)), self.assertRaisesRegex(ValueError, 'oversized or incomplete'):
+                self.scan(self.task, '1', '1', raw=raw)
+
+
 if __name__ == '__main__':
     unittest.main()
