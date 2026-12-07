@@ -408,21 +408,29 @@ def main():
     modes.add_argument('--public-task-atto-find-credit', nargs=3, metavar=('TASK_ID', 'FROM_HEIGHT', 'TO_HEIGHT'),
                        help='look for and verify ATTO credit in a bounded window of recipient heights')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
-    ap.add_argument('--evidence-file', type=Path, help='replay stored responses; never fetch missing entries')
+    ap.add_argument('--evidence-file', type=Path,
+                    help='replay stored responses without network access (not available for height scans)')
     args = ap.parse_args()
     if any(mode is not None for mode in (args.public_task_signature, args.public_task_atto_debit,
                                          args.public_task_atto_credit, args.public_task_atto_find_credit)):
-        if args.evidence_file is not None or args.tamper_checks:
-            ap.error('--evidence-file and --tamper-checks are for worked native payment examples')
+        if args.tamper_checks:
+            ap.error('--tamper-checks is for worked native payment examples')
+        if args.evidence_file is not None and args.public_task_atto_find_credit is not None:
+            ap.error('--evidence-file does not contain history streams; use --public-task-atto-credit with the saved credit hash')
         try:
-            if args.public_task_signature is not None:
-                result = public_task_signature(args.public_task_signature)
-            elif args.public_task_atto_debit is not None:
-                result = public_atto_debit(args.public_task_atto_debit)
-            elif args.public_task_atto_credit is not None:
-                result = public_atto_credit(*args.public_task_atto_credit)
-            else:
+            load = read if args.evidence_file is None else offline_reader(args.evidence_file)
+            if args.public_task_atto_find_credit is not None:
                 result = public_atto_find_credit(*args.public_task_atto_find_credit)
+            elif args.public_task_signature is not None:
+                result = public_task_signature(args.public_task_signature, load)
+            elif args.public_task_atto_debit is not None:
+                result = public_atto_debit(args.public_task_atto_debit, load)
+            elif args.public_task_atto_credit is not None:
+                result = public_atto_credit(*args.public_task_atto_credit, load=load)
+            else:
+                raise ValueError('missing exact-ID receipt mode')
+            if args.evidence_file is not None:
+                result['evidenceMode'] = 'offline'
             print(json.dumps(result, indent=2))
         except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
             ap.exit(1, f'Task receipt not verified: {err}\n')
