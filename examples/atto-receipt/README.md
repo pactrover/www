@@ -57,6 +57,21 @@ A miss, timeout or unavailable endpoint is not proof of nonpayment. The stream c
 
 If the endpoints aren't reachable and you already have a saved bundle for that task, you can [replay the signature, debit or exact-hash credit check by task ID](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id). History scans still need a live stream.
 
+## Save public responses for an offline replay
+
+If the endpoints are reachable now, add `--save-evidence NEW_FILE` to an exact-ID signature, sender-debit, or separate-hash credit command. For example, from the repository root:
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-debit \
+  722bb017-f0f5-4085-8360-3521ba37c19d --save-evidence website-qa-debit.json
+python3 examples/atto-receipt/verify.py --public-task-atto-debit \
+  722bb017-f0f5-4085-8360-3521ba37c19d --evidence-file website-qa-debit.json
+```
+
+Both commands check `senderDebitAtomic: "15000000000000"` (15,000 ATTO); the second reports `evidenceMode: offline` and does not connect to either endpoint. Both leave `recipientCreditChecked: false`. Pick a new filename; the command won't overwrite it. It saves the public JSON responses used in the successful check, not just the printed result. A signature-only capture has no native blocks; capture with the separate-hash credit command if you need to replay the recipient credit. Height scans and worked-case history checks are not capture modes.
+
+The file includes the full public receipt and any native blocks used. Review it before sharing; the capture timestamp is unsigned and does not prove when a receipt became public. See [saved examples and replay limits](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id).
+
 ## Hello World #4: credit to an existing account
 
 Completed November 21, 2026. This is the default case.

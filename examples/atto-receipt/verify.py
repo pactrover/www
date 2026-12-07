@@ -40,6 +40,7 @@ KEY = f'{API}/v1/receipts/keys/{VERSION}'
 # SHA-256 of the published marketplace-live-v1 DER key, observed 2026-11-24.
 MARKETPLACE_KEY_SHA256 = '2ae2560719df3f6c3a0f4ee74766ea4d14283ac674a321bde16359ecad03ce45'
 EVIDENCE_SCHEMA = 'pactrover-atto-receipt-evidence-v1'
+MAX_JSON_BYTES = 512_000
 SCHEMA = 'marketplace-work-receipt-v3'
 ED25519_SPKI_PREFIX = bytes.fromhex('302a300506032b6570032100')
 MAX_CREDIT_SCAN_HEIGHTS = 64
@@ -68,18 +69,18 @@ def parse(raw):
 def read(url):
     try:
         with build_opener(NoRedirect()).open(url, timeout=15) as response:
-            payload = response.read(512_001)
+            payload = response.read(MAX_JSON_BYTES + 1)
     except HTTPError as error:
         error.close()
         raise
-    need(len(payload) <= 512_000, 'oversized response')
+    need(len(payload) <= MAX_JSON_BYTES, 'oversized response')
     return parse(payload)
 
 
 def offline_reader(path):
     with path.open('rb') as stream:
-        payload = stream.read(512_001)
-    need(len(payload) <= 512_000, 'oversized evidence bundle')
+        payload = stream.read(MAX_JSON_BYTES + 1)
+    need(len(payload) <= MAX_JSON_BYTES, 'oversized evidence bundle')
     bundle = parse(payload)
     need(bundle['schema'] == EVIDENCE_SCHEMA, 'unknown evidence schema')
     responses = bundle['responses']
@@ -92,6 +93,32 @@ def offline_reader(path):
     key = base64.b64decode(load(KEY)['publicKeyBase64'], validate=True)
     need(hashlib.sha256(key).hexdigest() == MARKETPLACE_KEY_SHA256, 'offline Marketplace key pin mismatch')
     return load
+
+
+def capture_reader(load):
+    """Record only URLs read by the caller's exact verification mode."""
+    responses = {}
+
+    def capture(url):
+        if url not in responses:
+            responses[url] = load(url)
+        return responses[url]
+
+    return capture, responses
+
+
+def save_evidence(path, responses):
+    payload = (json.dumps({
+        'schema': EVIDENCE_SCHEMA,
+        'capturedAtUtc': datetime.now(timezone.utc).isoformat(),
+        'responses': responses,
+    }, indent=2, allow_nan=False) + '\n').encode('utf-8')
+    need(len(payload) <= MAX_JSON_BYTES, 'oversized evidence bundle')
+    try:
+        with path.open('xb') as stream:
+            stream.write(payload)
+    except FileExistsError as error:
+        raise ValueError(f'evidence file already exists: {path}') from error
 
 
 def hex_bytes(value, size):
@@ -410,7 +437,15 @@ def main():
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path,
                     help='replay stored responses without network access (not available for height scans)')
+    ap.add_argument('--save-evidence', type=Path, metavar='NEW_FILE',
+                    help='save public responses after a successful live exact-ID signature, debit or credit check')
     args = ap.parse_args()
+    if args.save_evidence is not None:
+        if args.evidence_file is not None:
+            ap.error('--save-evidence cannot be combined with --evidence-file')
+        if all(mode is None for mode in (args.public_task_signature, args.public_task_atto_debit,
+                                         args.public_task_atto_credit)):
+            ap.error('--save-evidence requires an exact-ID signature, debit or separate-hash credit check')
     if any(mode is not None for mode in (args.public_task_signature, args.public_task_atto_debit,
                                          args.public_task_atto_credit, args.public_task_atto_find_credit)):
         if args.tamper_checks:
@@ -419,6 +454,9 @@ def main():
             ap.error('--evidence-file does not contain history streams; use --public-task-atto-credit with the saved credit hash')
         try:
             load = read if args.evidence_file is None else offline_reader(args.evidence_file)
+            responses = None
+            if args.save_evidence is not None:
+                load, responses = capture_reader(load)
             if args.public_task_atto_find_credit is not None:
                 result = public_atto_find_credit(*args.public_task_atto_find_credit)
             elif args.public_task_signature is not None:
@@ -431,6 +469,8 @@ def main():
                 raise ValueError('missing exact-ID receipt mode')
             if args.evidence_file is not None:
                 result['evidenceMode'] = 'offline'
+            if args.save_evidence is not None and responses is not None:
+                save_evidence(args.save_evidence, responses)
             print(json.dumps(result, indent=2))
         except (URLError, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as err:
             ap.exit(1, f'Task receipt not verified: {err}\n')
