@@ -18,6 +18,22 @@ Use a saved bundle for the task you're checking: a missing response fails withou
 
 For a task not covered by the examples, [save the public responses during a successful live check](../atto-receipt/README.md#save-public-responses-for-an-offline-replay) before going offline. Use the same task ID, verification mode and, for credit, the same separate block hash when replaying. An exact-ID capture doesn't contain the history row used by `--case`.
 
+## Website QA: replay the same task offline
+
+If the [live sender-debit walkthrough](../atto-receipt/README.md#check-the-sender-debit-from-a-public-task-id) stops at an unreachable endpoint, you can rerun it for the same task UUID against these [six saved public responses](website-qa.json). Run from the repository root with Python 3 and OpenSSL 3 available:
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-debit 722bb017-f0f5-4085-8360-3521ba37c19d --evidence-file examples/atto-receipt-offline/website-qa.json
+```
+
+Expect `evidenceMode: offline`, `senderDebitAtomic: "15000000000000"` (15,000 ATTO), and `recipientCreditChecked: false`. To check the recipient too, supply the separate `RECEIVE` hash found by the [live height scan](../atto-receipt/README.md#look-for-recipient-credit-without-a-block-hash):
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-credit 722bb017-f0f5-4085-8360-3521ba37c19d 2441E3E3115EE0971AC02B809280EBC293C709E8D636E2DB4E6262103C5984D6 --evidence-file examples/atto-receipt-offline/website-qa.json
+```
+
+That replay checks four signed blocks and reports `recipientCreditChecked: true`, `creditHeight: 3`, and `recipientCreditAtomic: "15000000000000"`. Pactrover captured the public receipt, key, and four blocks on December 7, 2026 UTC. This replay does not search account history, check current consensus, establish when the receipt became public, or stand in for the independent native Windows/macOS pilot.
+
 ## LLMRT's code count
 
 After obtaining this repository, run from its root with Python 3 and OpenSSL 3:

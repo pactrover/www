@@ -20,6 +20,7 @@ BUNDLE = HERE / 'llmrt-node-count.json'
 HELLO_WORLD_2 = HERE / 'hello-world-2.json'
 HELLO_WORLD_3 = HERE / 'hello-world-3.json'
 HELLO_WORLD_4 = HERE / 'hello-world-4.json'
+WEBSITE_QA = HERE / 'website-qa.json'
 DENY_NETWORK = '''
 import runpy, sys
 
@@ -176,6 +177,26 @@ class ExactIdOfflineTest(unittest.TestCase):
         self.assertEqual((data['creditType'], data['creditHeight']), ('RECEIVE', 11))
         self.assertEqual(data['recipientCreditAtomic'], '1000000000')
         self.assertEqual(data['nativeBlockHashesAndSignaturesVerified'], 4)
+
+    def test_website_qa_documented_commands(self):
+        task = '722bb017-f0f5-4085-8360-3521ba37c19d'
+        receipt = '2cf6f4ac-6fd7-463c-903a-c590877c7ad2'
+        credit_hash = '2441E3E3115EE0971AC02B809280EBC293C709E8D636E2DB4E6262103C5984D6'
+        debit = self.proof('--public-task-atto-debit', task, bundle=WEBSITE_QA)
+        self.assertEqual((debit['taskId'], debit['receiptId']), (task, receipt))
+        self.assertEqual(debit['senderDebitAtomic'], '15000000000000')
+        self.assertIs(debit['recipientCreditChecked'], False)
+        self.assertEqual(debit['nativeBlockHashesAndSignaturesVerified'], 2)
+
+        credit = self.proof('--public-task-atto-credit', task, credit_hash, bundle=WEBSITE_QA)
+        self.assertEqual((credit['taskId'], credit['receiptId']), (task, receipt))
+        self.assertEqual(credit['senderDebitAtomic'], debit['senderDebitAtomic'])
+        self.assertIs(credit['recipientCreditChecked'], True)
+        self.assertEqual((credit['creditHash'], credit['creditType'], credit['creditHeight']),
+                         (credit_hash, 'RECEIVE', 3))
+        self.assertEqual(credit['recipientCreditAtomic'], debit['senderDebitAtomic'])
+        self.assertEqual(credit['nativeBlockHashesAndSignaturesVerified'], 4)
+        self.assertIs(credit['consensusIndependentlyVerified'], False)
 
     def test_missing_block_does_not_fall_back_to_network(self):
         data = json.loads(BUNDLE.read_bytes())
