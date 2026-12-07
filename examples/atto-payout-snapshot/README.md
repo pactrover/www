@@ -25,6 +25,20 @@ This rechecks only the three recorded credits. It does not rerun the history cra
 
 The two receipt endpoints returned HTTP 200 in later checks: [Hello World #3 on November 27](../atto-receipt-offline/README.md#hello-world-3-a-receipt-that-became-publicly-readable) and [Hello World #2 on November 29](../atto-receipt-offline/README.md#hello-world-2-the-worker-credit-came-after-receipt-settlement), 2026. Those separate offline replays check the worker credits without changing the November 24 observation or totals.
 
+## Check public receipt signature coverage separately
+
+If you're counting evidence across public tasks, a receipt summary is not the signed receipt, and a verified Marketplace signature is not a verified native payout. To check the full receipt for every visible completed row, run from the repository root with Python 3 and OpenSSL 3 available as `openssl`. This check does not need the Nano helper, a wallet, or sign-in.
+
+```sh
+python3 examples/atto-payout-snapshot/receipt_coverage.py --limit 100
+python3 examples/atto-payout-snapshot/receipt_coverage.py --limit 2
+python3 examples/atto-payout-snapshot/test_receipt_coverage.py -v
+```
+
+The script follows the [public completed-task history](https://api.atto.market/v1/discovery/task-history?state=COMPLETED&limit=100) through `nextCursor: null`. It fetches each full receipt, verifies the digest and Ed25519 signature with the pinned Marketplace key, and matches the signed task, asset and budget to the history row and the receipt ID, outcome and timestamp to the summary when present. A missing summary plus a receipt HTTP 404 is reported as `no_public_receipt`; that means there was no receipt at that URL at the time, not that the worker went unpaid. A fetch or verification error (including a 404 for a row that advertises a receipt) stops the run without printing a partial snapshot. The JSON reports public task and receipt IDs, but not account addresses or payout amounts. It does not look up any native blocks or verify the submitted work.
+
+In two signed-out reads on **December 7, 2026 at 18:04:55–18:04:59 UTC**, page sizes 100 and 2 returned the same 16 rows (one and eight pages, respectively). Fifteen full `ACCEPTED` receipts verified: **8 ATTO task receipts and 7 XNO task receipts**. The remaining [ATTO task](https://atto.market/tasks/cb40328b-3078-4e43-815e-045b471d5b3e) had no summary and its receipt endpoint returned HTTP 404 in both reads. These are counts of signed statements visible in that observation, not worker credits, a payout success rate, or an update to the November 24 totals above. See the [native replay recipes](../../README.md#replay-saved-payouts-offline) for a separate check of specific payments.
+
 ## Collect a fresh snapshot on Linux
 
 ### Check Atto node access before building

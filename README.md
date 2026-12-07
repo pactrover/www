@@ -31,7 +31,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Make the November 18 Source Index citations clickable](examples/atto-shop-source-index/): an offline fix for your existing Shop download, with no repurchase or change to the original.
 
-[Count visible Marketplace activity](examples/atto-marketplace-counts/): separate open and completed tasks, published profiles and identifiable workers, without treating receipt summaries as payment proof.
+[Count visible Marketplace activity](examples/atto-marketplace-counts/): separate open and completed tasks, published profiles and identifiable workers, without treating receipt summaries as payment proof. To test those summaries against the full signed receipts, [check public receipt coverage separately](examples/atto-payout-snapshot/README.md#check-public-receipt-signature-coverage-separately).
 
 [Check whether a task from the public Marketplace event feed is still open](examples/atto-marketplace-events/): replay a short signed-out capture and compare events with the live task list before queueing work.
 

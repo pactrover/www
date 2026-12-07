@@ -76,5 +76,6 @@ jobs:
           python3 examples/atto-receipt-offline/test_replay.py -v
           NANO_VERIFY_LIB="$build/nano-verify.so" python3 "$example/test_replay.py" -v
           NANO_VERIFY_LIB="$build/nano-verify.so" python3 examples/atto-payout-snapshot/test_replay.py -v
+          python3 examples/atto-payout-snapshot/test_receipt_coverage.py -v
           python3 examples/atto-payout-snapshot/replay.py --nano-lib "$build/nano-verify.so"
           REPLAY
