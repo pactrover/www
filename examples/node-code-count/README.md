@@ -48,4 +48,28 @@ python3 examples/node-code-count/check_breakdown.py "$data"
 
 The new check first verifies all four file digests and reruns the network reconciliation. It then matches the ledger's **22 repository pins** to the manifest and rebuilds component footprints, **50 component/language rows**, and **11 language totals** from the ledger. The language on each counted row, not the manifest's language label, controls the language totals. Like the network footprints, component footprints are not additive: a shared file can appear in more than one footprint; the global language totals count it only once. After downloading the files, the checks run offline with Python’s standard library and do not run LLMRT’s counting code.
 
+### Check what changed from v5 to v6
+
+If you have the earlier **3,223,958** total, LLMRT's [v6 report](https://gitee.com/xydhw/llmrt-proofs/raw/473bb541339e4ce1394170167deea42193af0916/atto-code-count-v6/REPORT.md) attributes the reduction to three file exclusions. You can check whether those exclusions explain the full change. With the four v6 files already downloaded to `$data` as above, fetch the exact v5 files and compare the two sets locally:
+
+```sh
+set -e
+v5=$(mktemp -d)
+older=https://gitee.com/xydhw/llmrt-proofs/raw/2bf211180427d0c57ab3d0bc5c62588508940938/atto-code-count-v5
+for file in counts.csv shared.csv summary.json manifest.json; do
+  curl -q --fail --silent --show-error --location --max-time 60 "$older/$file" --output "$v5/$file"
+done
+python3 examples/node-code-count/compare_revisions.py "$v5" "$data"
+```
+
+The [comparison](compare_revisions.py) pins both sets of SHA-256 digests, reconciles each summary with its ledger, and matches file rows by network, component, repository, commit, and path. In my December 7, 2026 UTC check, the **47,199 file keys**, **22 repository pins**, and shared ledger were unchanged. Three rows went from counted to skipped:
+
+| File in LLMRT's ledger | Lines removed | Exclusion recorded by LLMRT |
+| --- | ---: | --- |
+| LND `chainio/mocks.go` | 29 | Test path |
+| LND `htlcswitch/mock.go` | 894 | Test path |
+| TON `tdutils/td/utils/date.h` | 5,379 | Bundled upstream code |
+
+Those exclusions account for all **6,302 fewer lines**, leaving **3,217,656** unique lines in v6. The comparison checks the published accounting, not whether those files should have been classified that way. A failed download or digest check means the comparison did not run on the pinned data; it does not mean the totals changed.
+
 This is a check of published file identity and arithmetic, not a fresh count of upstream source or an audit of which files belong in scope. The payment receipt does not certify the classifications. The report neither ranks every maintained L1 nor answers [the separate narrower core-code study](https://github.com/pactrover/www/issues/1). Size alone does not establish software quality, safety, or performance.

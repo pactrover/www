@@ -10,6 +10,7 @@ on:
       - 'examples/atto-marketplace-events/**'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-receipt/verify.py'
+      - 'examples/node-code-count/**'
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - 'examples/atto-marketplace-events/**'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-receipt/verify.py'
+      - 'examples/node-code-count/**'
 
 permissions:
   contents: read
@@ -41,3 +43,5 @@ jobs:
         run: python3 -m unittest discover -v -s examples/atto-marketplace-events -p 'test_*.py'
       - name: Check fee display and replay the saved ATTO refund
         run: python3 -m unittest discover -v -s examples/atto-task-fee -p 'test_*.py'
+      - name: Check published code-count reconciliation against fixtures
+        run: python3 -m unittest discover -v -s examples/node-code-count -p 'test_*.py'
