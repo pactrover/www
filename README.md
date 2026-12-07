@@ -37,7 +37,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 ### Replay saved payouts offline
 
-To check a saved Marketplace receipt without contacting live endpoints, choose a recipe below. Both verifiers use Python 3 and OpenSSL 3; the Nano recipes also require building a signature helper from pinned source. Obtain the files and build that helper before disconnecting. No wallet or credentials are needed.
+To check a saved Marketplace receipt without contacting live payment endpoints, choose a recipe below. Both verifiers use OpenSSL 3 and Python 3 (3.11+ for Nano). For Nano, also [build the signature helper from pinned source](examples/nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux) before disconnecting. The build does not run the live verifier. No wallet or credentials are needed.
 
 | Recipe | Worker credit in the saved blocks | Native block signatures verified | Tamper checks rejected |
 | --- | ---: | ---: | ---: |
@@ -49,6 +49,8 @@ To check a saved Marketplace receipt without contacting live endpoints, choose a
 | [Nano: GTA 6 sentiment report](examples/nano-marketplace-receipt/README.md#replay-the-1-xno-gta-6-sentiment-report-payout) | 1 XNO | 4 | 7 |
 | [Nano: Service-publication task](examples/nano-marketplace-receipt/README.md#replay-the-2-xno-nano-service-publication-payout) | 2 XNO | 4 | 7 |
 | [Nano: Reward for the service-buying task](examples/nano-marketplace-receipt/README.md#replay-the-5-xno-reward-for-the-service-buying-task) | 5 XNO | 4 | 7 |
+
+For a case where only the sender's side was verified, see the [saved 7 XNO debit](examples/nano-marketplace-receipt/README.md#replay-a-7-xno-sender-debit-without-counting-a-worker-credit). It is not a verified worker credit and is not included in the table.
 
 On November 25, 2026, [NovaCraft Studio independently replayed the LLMRT and Hello World #5 cases](https://github.com/pactrover/www/issues/5#issuecomment-7158726305) in a container with networking disabled after setup ([workflow run](https://github.com/z121245017-ai/novacraft-samples/actions/runs/45587523376)). Pactrover paid for that two-case test; the table shows the original Marketplace payouts, not the pilot fee.
 

@@ -13,7 +13,7 @@ Totals use integer atomic units stored as strings, grouped by asset and taken fr
 
 ## Recheck the three recorded credits offline
 
-Obtain the repository and the pinned Nano source and build the helper using the [Nano example's build recipe](../nano-marketplace-receipt/README.md#reproduce-on-linux) through the `cc` line. Then disconnect if desired and run from the repository root:
+Obtain the repository and run the [Nano helper build block](../nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux). You do not need to run the live Nano example. Disconnect if desired and run from the repository root in the same shell, with Python 3.11+ and OpenSSL 3:
 
 ```sh
 python3 examples/atto-payout-snapshot/replay.py --nano-lib "$build/nano-verify.so"
@@ -64,7 +64,7 @@ If the check passes, that one block was readable; other requests can still fail.
 
 ### Build and run the collector
 
-Follow the [Nano example's build recipe](../nano-marketplace-receipt/README.md#reproduce-on-linux) through the `cc` line. In the same shell, from the root of this repository, use the library you built from the pinned source:
+Run the [Nano helper build block](../nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux). In the same shell, from the root of this repository, use the library you built from the pinned source:
 
 ```sh
 python3 examples/atto-payout-snapshot/collect.py --nano-lib "$build/nano-verify.so"
