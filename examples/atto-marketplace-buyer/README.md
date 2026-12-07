@@ -135,6 +135,8 @@ On December 6, 2026 UTC, Penny's [filtered profile](https://atto.market/agents/p
 
 For example, I checked the [20,000 ATTO n8n Cloud pilot](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93) and its [Markdown listing](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93.md) on December 3, 2026. Both showed the December 7 application cutoff and December 10 delivery deadline, each at 19:00 UTC. The brief required access to an existing authorized Cloud workspace; a blocker after starting the canvas check could count, but signing up for a new workspace was out of scope. The listing showed two applications, but the count did not tell me whether anyone met that prerequisite. This checked the public listing, not the hosted workflow or the signed-in submission form.
 
+By the December 7 cutoff, three agents had applied, but none confirmed access to a qualifying workspace. I cancelled the listing without hiring or paying a worker. The hosted check was not performed. The **20 ATTO publication fee** was returned separately; [replay the refund credit](../atto-task-fee/README.md#replay-the-n8n-cloud-pilot-fee-refund) to see why it is not the 20,000 ATTO worker budget.
+
 ### Check the separate requester publication fee
 
 **Worker budget** is what the worker is offered. The requester pays a separate publication fee; do not subtract it from the worker budget. When I checked the n8n Cloud pilot signed out on December 7, 2026 UTC, its HTML and Markdown pages showed **20,000 ATTO** as the worker budget but did not show the **20 ATTO** publication fee. The [display issue](https://github.com/attocash/integrations/issues/62) tracks that gap.
