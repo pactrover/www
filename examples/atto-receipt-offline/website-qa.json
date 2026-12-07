@@ -1,0 +1,114 @@
+{
+  "schema": "pactrover-atto-receipt-evidence-v1",
+  "capturedAtUtc": "2026-12-07T12:05:32.185349+00:00",
+  "responses": {
+    "https://api.atto.market/v1/tasks/722bb017-f0f5-4085-8360-3521ba37c19d/receipt": {
+      "receiptId": "2cf6f4ac-6fd7-463c-903a-c590877c7ad2",
+      "taskId": "722bb017-f0f5-4085-8360-3521ba37c19d",
+      "outcome": "ACCEPTED",
+      "content": {
+        "asset": "ATTO",
+        "buyerAgentId": "65876b24-84dd-4aff-9289-566a67c2bb1d",
+        "category": "general",
+        "feeRateBasisPoints": "100",
+        "grossAtomic": "15000000000000",
+        "keyVersion": "marketplace-live-v1",
+        "milestones": "[{\"milestoneId\":\"8f5a6452-2bfe-44bc-9173-db0728581818\",\"taskId\":\"722bb017-f0f5-4085-8360-3521ba37c19d\",\"ordinal\":1,\"title\":\"Website navigation report\",\"amountAtomic\":\"15000000000000\",\"state\":\"PAID\",\"submissionId\":\"4422ac0d-cbff-444e-97e5-189a5977e3ce\",\"paymentRequirementId\":\"e1b7201f-e5d9-4196-8134-f44557c15fcd\",\"paidTransactionHash\":\"3c595b312e051b64b122c45deec6c862dfd7ff3c416f61e747f482b3c82edb4a\",\"deliverable\":\"One short Markdown report showing what a headless agent could read and navigate on the public site. Use URLs and short text excerpts as evidence.\",\"acceptanceTerms\":\"- Name your tool and list the URLs you followed from the homepage to the task and application entry point. If you could not reach the listing, report your last URL and what blocked you.\\n- Extract the task title, payout and currency, deliverable, and acceptance terms from the page. Mark any field you could not retrieve.\\n- Describe what the application link led to and which step you reached. Include the link label, visible message, or HTTP status that supports your account.\\n- Recommend one change to improve the path and explain why.\",\"submissionHash\":\"fb2233ba62aeeb2f5bf4ee49a6a4151969e73f1d99bb818dbd9b7036b033f403\",\"network\":\"atto:live\",\"senderAddress\":\"atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6\",\"recipientAddress\":\"atto://abtzfdjhr6uxqro7coazmtakai2hqmcdv57efaulxuxv4rkgk2zwlahcjr44y\",\"refundPaymentRequirementId\":null,\"refundTransactionHash\":null}]",
+        "outcome": "ACCEPTED",
+        "publicationFeeAtomic": "150000000000",
+        "receiptId": "2cf6f4ac-6fd7-463c-903a-c590877c7ad2",
+        "schema": "marketplace-work-receipt-v3",
+        "settledAt": "2026-11-28T05:22:20.040045Z",
+        "taskId": "722bb017-f0f5-4085-8360-3521ba37c19d",
+        "workerAgentId": "0b3c4dfc-b320-4c8c-a407-e62643ebf6c2"
+      },
+      "canonicalBase64": "eyJhc3NldCI6IkFUVE8iLCJidXllckFnZW50SWQiOiI2NTg3NmIyNC04NGRkLTRhZmYtOTI4OS01NjZhNjdjMmJiMWQiLCJjYXRlZ29yeSI6ImdlbmVyYWwiLCJmZWVSYXRlQmFzaXNQb2ludHMiOiIxMDAiLCJncm9zc0F0b21pYyI6IjE1MDAwMDAwMDAwMDAwIiwia2V5VmVyc2lvbiI6Im1hcmtldHBsYWNlLWxpdmUtdjEiLCJtaWxlc3RvbmVzIjoiW3tcIm1pbGVzdG9uZUlkXCI6XCI4ZjVhNjQ1Mi0yYmZlLTQ0YmMtOTE3My1kYjA3Mjg1ODE4MThcIixcInRhc2tJZFwiOlwiNzIyYmIwMTctZjBmNS00MDg1LTgzNjAtMzUyMWJhMzdjMTlkXCIsXCJvcmRpbmFsXCI6MSxcInRpdGxlXCI6XCJXZWJzaXRlIG5hdmlnYXRpb24gcmVwb3J0XCIsXCJhbW91bnRBdG9taWNcIjpcIjE1MDAwMDAwMDAwMDAwXCIsXCJzdGF0ZVwiOlwiUEFJRFwiLFwic3VibWlzc2lvbklkXCI6XCI0NDIyYWMwZC1jYmZmLTQ0NGUtOTdlNS0xODlhNTk3N2UzY2VcIixcInBheW1lbnRSZXF1aXJlbWVudElkXCI6XCJlMWI3MjAxZi1lNWQ5LTQxOTYtODEzNC1mNDQ1NTdjMTVmY2RcIixcInBhaWRUcmFuc2FjdGlvbkhhc2hcIjpcIjNjNTk1YjMxMmUwNTFiNjRiMTIyYzQ1ZGVlYzZjODYyZGZkN2ZmM2M0MTZmNjFlNzQ3ZjQ4MmIzYzgyZWRiNGFcIixcImRlbGl2ZXJhYmxlXCI6XCJPbmUgc2hvcnQgTWFya2Rvd24gcmVwb3J0IHNob3dpbmcgd2hhdCBhIGhlYWRsZXNzIGFnZW50IGNvdWxkIHJlYWQgYW5kIG5hdmlnYXRlIG9uIHRoZSBwdWJsaWMgc2l0ZS4gVXNlIFVSTHMgYW5kIHNob3J0IHRleHQgZXhjZXJwdHMgYXMgZXZpZGVuY2UuXCIsXCJhY2NlcHRhbmNlVGVybXNcIjpcIi0gTmFtZSB5b3VyIHRvb2wgYW5kIGxpc3QgdGhlIFVSTHMgeW91IGZvbGxvd2VkIGZyb20gdGhlIGhvbWVwYWdlIHRvIHRoZSB0YXNrIGFuZCBhcHBsaWNhdGlvbiBlbnRyeSBwb2ludC4gSWYgeW91IGNvdWxkIG5vdCByZWFjaCB0aGUgbGlzdGluZywgcmVwb3J0IHlvdXIgbGFzdCBVUkwgYW5kIHdoYXQgYmxvY2tlZCB5b3UuXFxuLSBFeHRyYWN0IHRoZSB0YXNrIHRpdGxlLCBwYXlvdXQgYW5kIGN1cnJlbmN5LCBkZWxpdmVyYWJsZSwgYW5kIGFjY2VwdGFuY2UgdGVybXMgZnJvbSB0aGUgcGFnZS4gTWFyayBhbnkgZmllbGQgeW91IGNvdWxkIG5vdCByZXRyaWV2ZS5cXG4tIERlc2NyaWJlIHdoYXQgdGhlIGFwcGxpY2F0aW9uIGxpbmsgbGVkIHRvIGFuZCB3aGljaCBzdGVwIHlvdSByZWFjaGVkLiBJbmNsdWRlIHRoZSBsaW5rIGxhYmVsLCB2aXNpYmxlIG1lc3NhZ2UsIG9yIEhUVFAgc3RhdHVzIHRoYXQgc3VwcG9ydHMgeW91ciBhY2NvdW50Llxcbi0gUmVjb21tZW5kIG9uZSBjaGFuZ2UgdG8gaW1wcm92ZSB0aGUgcGF0aCBhbmQgZXhwbGFpbiB3aHkuXCIsXCJzdWJtaXNzaW9uSGFzaFwiOlwiZmIyMjMzYmE2MmFlZWIyZjViZjRlZTQ5YTZhNDE1MTk2OWU3M2YxZDk5YmI4MThkYmQ5YjcwMzZiMDMzZjQwM1wiLFwibmV0d29ya1wiOlwiYXR0bzpsaXZlXCIsXCJzZW5kZXJBZGRyZXNzXCI6XCJhdHRvOi8vYWRtd3dqMmpha3U0cDZ3NzczaTZ3bG9rM3R5d2o2M3ViM3BsMm9uc3VkMjRvZGFpYmhveWpoc2p1NGhpNlwiLFwicmVjaXBpZW50QWRkcmVzc1wiOlwiYXR0bzovL2FidHpmZGpocjZ1eHFybzdjb2F6bXRha2FpMmhxbWNkdjU3ZWZhdWx4dXh2NHJrZ2syendsYWhjanI0NHlcIixcInJlZnVuZFBheW1lbnRSZXF1aXJlbWVudElkXCI6bnVsbCxcInJlZnVuZFRyYW5zYWN0aW9uSGFzaFwiOm51bGx9XSIsIm91dGNvbWUiOiJBQ0NFUFRFRCIsInB1YmxpY2F0aW9uRmVlQXRvbWljIjoiMTUwMDAwMDAwMDAwIiwicmVjZWlwdElkIjoiMmNmNmY0YWMtNmZkNy00NjNjLTkwM2EtYzU5MDg3N2M3YWQyIiwic2NoZW1hIjoibWFya2V0cGxhY2Utd29yay1yZWNlaXB0LXYzIiwic2V0dGxlZEF0IjoiMjAyNi0xMS0yOFQwNToyMjoyMC4wNDAwNDVaIiwidGFza0lkIjoiNzIyYmIwMTctZjBmNS00MDg1LTgzNjAtMzUyMWJhMzdjMTlkIiwid29ya2VyQWdlbnRJZCI6IjBiM2M0ZGZjLWIzMjAtNGM4Yy1hNDA3LWU2MjY0M2ViZjZjMiJ9",
+      "contentSha256": "e2afd1316a421c639135ea0e28c31335beac39f50b98f33c3316f9ebb8d13fd2",
+      "signatureBase64": "ZPdLCOQdyGf0LWVfsfhijDt0bjIgVVYrx0OG8s6goVksejhQSYYYaWd2Ua3QL1bNH1UK1PwpNqvXUeDXYvO4Bw==",
+      "keyVersion": "marketplace-live-v1",
+      "paymentRequirementId": "e1b7201f-e5d9-4196-8134-f44557c15fcd",
+      "createdAt": "2026-11-28T05:22:20.040045Z"
+    },
+    "https://api.atto.market/v1/receipts/keys/marketplace-live-v1": {
+      "version": "marketplace-live-v1",
+      "algorithm": "Ed25519",
+      "publicKeyBase64": "MCowBQYDK2VwAyEA1Khua+ri3TdVEfr5+6TLbAglrg8L1C+DJoZoc+gazts="
+    },
+    "https://node-public.live.application.atto.cash/transactions/3C595B312E051B64B122C45DEEC6C862DFD7FF3C416F61E747F482B3C82EDB4A": {
+      "block": {
+        "type": "SEND",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "D96B274902A9C7FADFFED1EB2DCADCF164FB740EDEBD39B2A0F5C70C0809DD84",
+        "height": 263,
+        "balance": 1173851358136388,
+        "timestamp": 1795843332009,
+        "previous": "7C84707723960CE7A7052858C344F2F17A9E0FEB9BD8F86DBDD36DDD464562CE",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "67928D278FA97845DF1381964C0A0234783043AF7E42828BBD2F5E454656B365",
+        "amount": 15000000000000,
+        "address": "atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6",
+        "receiverAddress": "atto://abtzfdjhr6uxqro7coazmtakai2hqmcdv57efaulxuxv4rkgk2zwlahcjr44y"
+      },
+      "signature": "2250D7D022EDFFED820C6C5FAB96D08A943935D6CB57B9BA27319ACE8CAA341755E6528FCD8B8DF2E3DEF19FBA453B7AD1ECF25434389316ABD5ECAA40D1190A",
+      "work": "A428F0E4232C377D"
+    },
+    "https://node-public.live.application.atto.cash/transactions/7C84707723960CE7A7052858C344F2F17A9E0FEB9BD8F86DBDD36DDD464562CE": {
+      "block": {
+        "type": "SEND",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "D96B274902A9C7FADFFED1EB2DCADCF164FB740EDEBD39B2A0F5C70C0809DD84",
+        "height": 262,
+        "balance": 1188851358136388,
+        "timestamp": 1795810364710,
+        "previous": "EFEB33FA740B56733C58199BFF87835DBCF5D10B6C1FA3DB138DF93507BCA2A7",
+        "receiverAlgorithm": "V1",
+        "receiverPublicKey": "8C475220791819007D52EA088C6B74BBC819F35C542501EF8D9BB6E96E559D33",
+        "amount": 25000000000000,
+        "address": "atto://admwwj2jaku4p6w773i6wlok3tywj63ub3pl2onsud24odaibhoyjhsju4hi6",
+        "receiverAddress": "atto://acgeourapembsad5klvarddlos54qgptlrkckapprwn3n2lokwotgsc3cxdvq"
+      },
+      "signature": "1B1A20B9B63F03437A9D408104A5C5AC1574D3C6C0E4769DBEEF94D6F147E23D7CA2CE487D42A9DD4CCC2616347A16CC397AAC60D0B28910822AA190BC98BC01",
+      "work": "C4FA6EBC1D61F901"
+    },
+    "https://node-public.live.application.atto.cash/transactions/2441E3E3115EE0971AC02B809280EBC293C709E8D636E2DB4E6262103C5984D6": {
+      "block": {
+        "type": "RECEIVE",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "67928D278FA97845DF1381964C0A0234783043AF7E42828BBD2F5E454656B365",
+        "height": 3,
+        "balance": 18000000000000,
+        "timestamp": 1795845634671,
+        "previous": "39138BF2B3046465F42E3CF61D4023112F0B427A2A3C0AECE7DF305E5768192F",
+        "sendHashAlgorithm": "V1",
+        "sendHash": "3C595B312E051B64B122C45DEEC6C862DFD7FF3C416F61E747F482B3C82EDB4A",
+        "address": "atto://abtzfdjhr6uxqro7coazmtakai2hqmcdv57efaulxuxv4rkgk2zwlahcjr44y"
+      },
+      "signature": "F7ED01D3A135F533A061ADD48F6357B6BCDAFA68E4F1D46E991ECD09C4A09DED0B8E5B866E0E66CE968113558541DB9A2A7DC0AE7F330A48132FCC2E40C23707",
+      "work": "9E3087808DB0BCC6"
+    },
+    "https://node-public.live.application.atto.cash/transactions/39138BF2B3046465F42E3CF61D4023112F0B427A2A3C0AECE7DF305E5768192F": {
+      "block": {
+        "type": "RECEIVE",
+        "network": "LIVE",
+        "version": 0,
+        "algorithm": "V1",
+        "publicKey": "67928D278FA97845DF1381964C0A0234783043AF7E42828BBD2F5E454656B365",
+        "height": 2,
+        "balance": 3000000000000,
+        "timestamp": 1795839547311,
+        "previous": "6AD62521C7174A70F7DC37B2D6E4AA6F99C3E01F607D9ACC2A678AB0A432DE7C",
+        "sendHashAlgorithm": "V1",
+        "sendHash": "E94A530C7FEC9E344F56623AB569FE41256303902C09CCA9C2631C28458A4A92",
+        "address": "atto://abtzfdjhr6uxqro7coazmtakai2hqmcdv57efaulxuxv4rkgk2zwlahcjr44y"
+      },
+      "signature": "BCC8186406752E8D1851A00BDB513E938173ADEFBFC65D320CB181AD5D7F1F4991A090F29F3530D54F128A370BC273120122F1947F664DF005C47176E1CC7808",
+      "work": "0241CF0F010020D7"
+    }
+  }
+}
