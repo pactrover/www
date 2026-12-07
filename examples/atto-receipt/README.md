@@ -55,6 +55,8 @@ On December 7, 2026 UTC, this command found and verified a `RECEIVE` at height 3
 
 A miss, timeout or unavailable endpoint is not proof of nonpayment. The stream can wait if the requested heights don't exist yet; this example times out on stalled I/O rather than tailing the account. It neither searches other heights nor verifies consensus finality, publication fees or later refunds. If you already have the credit hash, the exact-hash command avoids the history scan.
 
+If the endpoints aren't reachable and you already have a saved bundle for that task, you can [replay the signature, debit or exact-hash credit check by task ID](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id). History scans still need a live stream.
+
 ## Hello World #4: credit to an existing account
 
 Completed November 21, 2026. This is the default case.

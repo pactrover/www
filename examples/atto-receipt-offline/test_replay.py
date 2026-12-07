@@ -132,6 +132,69 @@ class ReplayTest(unittest.TestCase):
         self.check_bad_bundle(change_key, 'offline Marketplace key pin mismatch')
 
 
+class ExactIdOfflineTest(unittest.TestCase):
+    task = 'd24d6da9-d9a3-463f-b6f0-a26085d31937'
+    opening = 'E796AD1D540E4A438134CA48F4859074B2552DE7C8B08FF31013E9D60193FF00'
+
+    def replay(self, *args, bundle=BUNDLE):
+        return subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY), *args,
+                               '--evidence-file', str(bundle)], capture_output=True, text=True, timeout=30)
+
+    def proof(self, *args, bundle=BUNDLE):
+        result = self.replay(*args, bundle=bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, '')
+        data = json.loads(result.stdout)
+        self.assertEqual(data['evidenceMode'], 'offline')
+        return data
+
+    def test_signature_offline(self):
+        data = self.proof('--public-task-signature', self.task)
+        self.assertEqual((data['taskId'], data['outcome']), (self.task, 'ACCEPTED'))
+        self.assertIs(data['nativePaymentChecked'], False)
+
+    def test_debit_offline(self):
+        data = self.proof('--public-task-atto-debit', self.task)
+        self.assertEqual(data['senderDebitAtomic'], '25000000000000')
+        self.assertEqual(data['nativeBlockHashesAndSignaturesVerified'], 2)
+        self.assertIs(data['recipientCreditChecked'], False)
+
+    def test_open_credit_offline(self):
+        data = self.proof('--public-task-atto-credit', self.task, self.opening)
+        self.assertEqual((data['creditType'], data['creditHeight']), ('OPEN', 1))
+        self.assertEqual(data['recipientCreditAtomic'], '25000000000000')
+        self.assertEqual(data['nativeBlockHashesAndSignaturesVerified'], 3)
+        self.assertIs(data['recipientCreditChecked'], True)
+        self.assertIs(data['consensusIndependentlyVerified'], False)
+
+    def test_receive_credit_offline(self):
+        data = self.proof('--public-task-atto-credit', 'a603eb38-df75-40c1-9821-b5f664bd5099',
+                          'D14AD8417EDB259893758CE2250D25748FF9D71D2772A208ECA5DE11FDAB3BF0',
+                          bundle=HELLO_WORLD_4)
+        self.assertEqual((data['creditType'], data['creditHeight']), ('RECEIVE', 11))
+        self.assertEqual(data['recipientCreditAtomic'], '1000000000')
+        self.assertEqual(data['nativeBlockHashesAndSignaturesVerified'], 4)
+
+    def test_missing_block_does_not_fall_back_to_network(self):
+        data = json.loads(BUNDLE.read_bytes())
+        url, = [url for url in data['responses'] if url.endswith(self.opening)]
+        del data['responses'][url]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'missing-credit.json'
+            path.write_text(json.dumps(data), encoding='utf-8')
+            result = self.replay('--public-task-atto-credit', self.task, self.opening, bundle=path)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('missing offline evidence for ' + url, result.stderr)
+        self.assertNotIn('replay tried to use Python networking', result.stderr)
+
+    def test_history_scan_refuses_saved_evidence(self):
+        result = self.replay('--public-task-atto-find-credit', self.task, '1', '1')
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('does not contain history streams', result.stderr)
+
+
 class PublicReceiptFixture(unittest.TestCase):
     task = 'd24d6da9-d9a3-463f-b6f0-a26085d31937'
     receipt_url = f'https://api.atto.market/v1/tasks/{task}/receipt'

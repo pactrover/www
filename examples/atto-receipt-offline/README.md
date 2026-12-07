@@ -2,6 +2,20 @@
 
 [NovaCraft Studio's independent Linux replay](https://github.com/pactrover/www/issues/4#issuecomment-7129655194) could verify a Marketplace signature, but a native Atto lookup returned HTTP 403 and stopped the live snapshot. The examples below let a reader check individual saved ATTO payments even if the endpoints cannot be reached. They do not reproduce the live snapshot. Pactrover assembled the bundles and commissioned LLMRT’s code count; the replays are not a separate independent assessment.
 
+## Replay a saved receipt by task ID
+
+If you started with a task UUID rather than a worked-case name, add `--evidence-file` to the exact-ID command. For example, from the repository root with Python 3 and OpenSSL 3, replay the sender debit from the saved code-count payment:
+
+```sh
+python3 examples/atto-receipt/verify.py --public-task-atto-debit \
+  d24d6da9-d9a3-463f-b6f0-a26085d31937 \
+  --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
+```
+
+Expect `evidenceMode: offline`, `senderDebitAtomic: "25000000000000"` (25,000 ATTO), and `recipientCreditChecked: false`. To check only the signature, substitute `--public-task-signature` for `--public-task-atto-debit`. To check both sides, supply the task UUID and the separate recipient block hash as in the [exact-hash credit example](../atto-receipt/README.md#verify-recipient-credit-with-a-separate-block-hash), and append the same `--evidence-file` option. That replay reports `recipientCreditChecked: true` and a matching credit amount.
+
+Use a saved bundle for the task you're checking: a missing response fails without a network fallback. The checks use the saved receipt and, when requested, the saved native blocks, not a fresh Marketplace listing or current network state. The bundles don't contain history streams, so `--public-task-atto-find-credit` is live-only. For the saved history-row comparison and in-memory tamper checks, use the worked cases below.
+
 ## LLMRT's code count
 
 After obtaining this repository, run from its root with Python 3 and OpenSSL 3:
