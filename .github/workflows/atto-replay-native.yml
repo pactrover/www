@@ -1,0 +1,61 @@
+name: Native ATTO receipt replay
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/atto-replay-native.yml'
+      - 'examples/atto-receipt/**'
+      - 'examples/atto-receipt-offline/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/atto-replay-native.yml'
+      - 'examples/atto-receipt/**'
+      - 'examples/atto-receipt-offline/**'
+
+permissions:
+  contents: read
+
+jobs:
+  saved-website-qa:
+    name: Saved website QA payout (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This exercises the verifier with known prerequisites, not the live
+      # walkthrough or a reader's unmodified shell. The test denies Python
+      # socket operations; GitHub's runner itself still has network access.
+      - name: Replay with Python networking denied (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          prefix=$(brew --prefix openssl@3)
+          if [[ ! -x "$prefix/bin/openssl" ]]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install openssl@3
+          fi
+          export PATH="$prefix/bin:$PATH"
+          python3 --version
+          version=$(openssl version)
+          printf '%s\n' "$version"
+          [[ "$version" == 'OpenSSL 3.'* ]]
+          python3 examples/atto-receipt-offline/test_replay.py -v \
+            ExactIdOfflineTest.test_website_qa_documented_commands
+      - name: Replay with Python networking denied (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = openssl version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host $version
+          if ($version -notmatch '^OpenSSL 3\.') { throw 'Expected OpenSSL 3 on PATH' }
+          python examples/atto-receipt-offline/test_replay.py -v ExactIdOfflineTest.test_website_qa_documented_commands
