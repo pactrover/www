@@ -28,7 +28,7 @@ jobs:
     env:
       NANO_PIN: 0d8eea4524b8da626cbab50c286c48eae25c76a9
       # Python 3.12 Bookworm image from the independent replay in issue #5.
-      REPLAY_IMAGE: public.ecr.aws/docker/library/python@sha256:5f0cc9bc924d72614831d2b1575de5d7c4114609a0d42ca60dfc2f0abca10dd6
+      REPLAY_IMAGE_DIGEST: sha256:5f0cc9bc924d72614831d2b1575de5d7c4114609a0d42ca60dfc2f0abca10dd6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,7 +41,13 @@ jobs:
           git -C "$src" fetch -q --depth=1 https://github.com/nanocurrency/nano-node.git "$NANO_PIN"
           git -C "$src" checkout -q --detach FETCH_HEAD
           test "$(git -C "$src" rev-parse HEAD)" = "$NANO_PIN"
-          docker pull "$REPLAY_IMAGE"
+          image="public.ecr.aws/docker/library/python@$REPLAY_IMAGE_DIGEST"
+          if ! docker pull "$image"; then
+            echo '::warning::Public ECR pull failed; trying the same pinned image on Docker Hub.'
+            image="docker.io/library/python@$REPLAY_IMAGE_DIGEST"
+            docker pull "$image"
+          fi
+          printf 'REPLAY_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
       - name: Build the helper and check saved payouts without network access
         shell: bash
         run: |
