@@ -17,6 +17,7 @@ VERIFY = HERE.parent / 'atto-receipt' / 'verify.py'
 BUNDLE = HERE / 'llmrt-node-count.json'
 HELLO_WORLD_2 = HERE / 'hello-world-2.json'
 HELLO_WORLD_3 = HERE / 'hello-world-3.json'
+HELLO_WORLD_4 = HERE / 'hello-world-4.json'
 DENY_NETWORK = '''
 import runpy, sys
 
@@ -191,7 +192,7 @@ class PublicSignatureTest(PublicReceiptFixture):
             self.check(self.task, absent)
 
 
-class PublicDebitTest(PublicReceiptFixture):
+class PublicNativeFixture(PublicReceiptFixture):
     # Reuse the public receipt and real signed native blocks from the offline replay.
     verifier = runpy.run_path(str(VERIFY))
     send = 'D2AF8659C054C93A89421758276E1BEEE983C477D4AEC741084136D28FED641E'
@@ -202,6 +203,8 @@ class PublicDebitTest(PublicReceiptFixture):
         self.responses.update(json.loads(BUNDLE.read_bytes())['responses'])
         self.node = 'https://node-public.live.application.atto.cash/transactions/'
 
+
+class PublicDebitTest(PublicNativeFixture):
     def test_reads_only_two_marketplace_and_two_native_responses(self):
         result = self.verifier['public_atto_debit'](self.task, self.lookup)
         self.assertEqual(self.lookups, [self.receipt_url, self.key_url,
@@ -257,6 +260,63 @@ class PublicDebitTest(PublicReceiptFixture):
                                ('recipientAddress', milestone['senderAddress']), ('amountAtomic', '1')):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 check(dict(milestone) | {field: altered}, send)
+
+
+class PublicCreditTest(PublicNativeFixture):
+    opening = 'E796AD1D540E4A438134CA48F4859074B2552DE7C8B08FF31013E9D60193FF00'
+    receive_predecessor = '1CCA97C7DC35317CD27517047771931835DFDD3CBF7CD2C5B8134B907E7EFB94'
+
+    def test_open_checks_the_initial_credit_without_a_recipient_predecessor(self):
+        result = self.verifier['public_atto_credit'](self.task, self.opening.lower(), self.lookup)
+        self.assertEqual(self.lookups, [self.receipt_url, self.key_url] + [
+            self.node + digest for digest in (self.send, self.previous, self.opening)])
+        self.assertEqual((result['creditHash'], result['creditType'], result['creditHeight']),
+                         (self.opening, 'OPEN', 1))
+        self.assertEqual(result['senderDebitAtomic'], '25000000000000')
+        self.assertEqual(result['recipientCreditAtomic'], '25000000000000')
+        self.assertEqual(result['nativeBlockHashesAndSignaturesVerified'], 3)
+        self.assertIs(result['recipientCreditChecked'], True)
+        for field in ('consensusIndependentlyVerified', 'publicationFeeTransferVerified', 'workQualityChecked'):
+            self.assertIs(result[field], False)
+
+    def test_receive_requires_the_recipient_predecessor(self):
+        self.responses.update(json.loads(HELLO_WORLD_4.read_bytes())['responses'])
+        task, _, _, credit = self.verifier['CASES']['hello-world']
+        result = self.verifier['public_atto_credit'](task, credit, self.lookup)
+        self.assertEqual(len(self.lookups), 6)
+        self.assertEqual(self.lookups[-1], self.node + self.receive_predecessor)
+        self.assertEqual((result['creditType'], result['creditHeight']), ('RECEIVE', 11))
+        self.assertEqual(result['recipientCreditAtomic'], '1000000000')
+        self.assertEqual(result['nativeBlockHashesAndSignaturesVerified'], 4)
+        self.responses[self.node + self.receive_predecessor]['signature'] = '00' * 64
+        with self.assertRaisesRegex(ValueError, 'Ed25519 verification failed'):
+            self.verifier['public_atto_credit'](task, credit, self.lookup)
+
+    def test_real_receive_for_the_wrong_account_does_not_count(self):
+        with self.assertRaisesRegex(ValueError, 'payment account mismatch'):
+            self.verifier['public_atto_credit'](self.task, self.previous, self.lookup)
+
+    def test_same_account_credit_must_reference_the_exact_send(self):
+        milestone, = json.loads(self.responses[self.receipt_url]['content']['milestones'])
+        send = self.responses[self.node + self.send]['block']
+        credit = self.responses[self.node + self.opening]['block']
+        with self.assertRaisesRegex(ValueError, 'credit does not reference the signed receipt SEND'):
+            self.verifier['link_payment'](milestone, send, dict(credit, sendHash='00' * 32), 'OPEN')
+
+    def test_send_cannot_be_substituted_for_a_credit(self):
+        with self.assertRaisesRegex(ValueError, 'expected an OPEN or RECEIVE credit block'):
+            self.verifier['public_atto_credit'](self.task, self.send, self.lookup)
+
+    def test_malformed_credit_hash_fails_without_network_access(self):
+        with self.assertRaisesRegex(ValueError, 'expected exactly 32 bytes of hex'):
+            self.verifier['public_atto_credit'](self.task, self.node + self.opening, self.lookup)
+        self.assertEqual(self.lookups, [])
+        cli = subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY),
+                              '--public-task-atto-credit', self.task, self.opening + '.json'],
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(cli.returncode, 1)
+        self.assertEqual(cli.stdout, '')
+        self.assertIn('expected exactly 32 bytes of hex', cli.stderr)
 
 
 if __name__ == '__main__':
