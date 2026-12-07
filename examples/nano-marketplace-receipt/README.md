@@ -4,9 +4,9 @@
 
 The [full Marketplace receipt](https://api.atto.market/v1/tasks/e61c0cc0-641d-4414-ae76-9239dceff016/receipt) records settlement on **November 23, 2026 at 19:00:03 UTC**. The script checks its signature against the Marketplace’s published key, then follows the signed `nano:mainnet` SEND hash and matches the signed addresses and amount. It recomputes four state-block hashes and verifies the signature on each block: SEND, RECEIVE, and their immediate predecessors. The RECEIVE references the SEND. The two adjacent balances on each account show a sender debit and worker credit of **125000000000000000000000000000 raw** each. The RECEIVE hash comes from [Nano `blocks_info`](https://docs.nano.org/commands/rpc-protocol/#blocks_info), not the receipt. The fixed hashes are listed in `verify.py`.
 
-## Reproduce on Linux
+## Build the Nano signature helper on Linux
 
-From the root of this repository, with Git, GCC or Clang (`cc`), Python 3.11+, and OpenSSL 3:
+From the repository root in a fresh shell, with Git and GCC or Clang (`cc`), fetch the pinned source and build the helper. This block needs GitHub access for the source fetch. It does not contact the Marketplace or a Nano RPC. Keep the same shell for the replay so `$build` and `$example` are still set.
 
 ```sh
 set -eu
@@ -21,16 +21,23 @@ test "$(git -C "$src" rev-parse HEAD)" = "$pin"
 cc -O2 -fPIC -shared -DED25519_CUSTOMHASH -DED25519_CUSTOMRNG -I"$src" \
   "$example/nano_hash.c" "$src/crypto/ed25519-donna/ed25519.c" \
   "$src/crypto/blake2/blake2b-ref.c" -o "$build/nano-verify.so"
-python3 "$example/verify.py" --nano-lib "$build/nano-verify.so" --tamper-checks
 ```
 
-The command builds only the node’s pinned signature routine, not the node or a wallet. Use the library you built from source, not an unknown binary. OpenSSL verifies the Marketplace’s standard Ed25519 signature. For Nano’s signatures the example uses the node’s [Ed25519 routine with its BLAKE2b-512 hash adapter](https://github.com/nanocurrency/nano-node/blob/0d8eea4524b8da626cbab50c286c48eae25c76a9/nano/crypto_lib/interface.cpp); standard OpenSSL Ed25519 is not a substitute for this step.
+The command builds only the node’s pinned signature routine, not the node or a wallet. Use the library you built from source, not an unknown binary. The verifier uses OpenSSL for the Marketplace’s standard Ed25519 signature, but for Nano signatures it uses the node’s [Ed25519 routine with its BLAKE2b-512 hash adapter](https://github.com/nanocurrency/nano-node/blob/0d8eea4524b8da626cbab50c286c48eae25c76a9/nano/crypto_lib/interface.cpp). Standard OpenSSL Ed25519 is not a substitute for that helper.
+
+## Reproduce on Linux
+
+To check the live endpoints, [build the helper](#build-the-nano-signature-helper-on-linux), then run this separately in the same shell, with Python 3.11+ and OpenSSL 3:
+
+```sh
+python3 "$example/verify.py" --nano-lib "$build/nano-verify.so" --tamper-checks
+```
 
 The replay needs no sign-in, wallet, keys of your own, or funds. It makes anonymous Marketplace GETs and read-only `blocks_info` requests to two public Nano RPCs. On success expect `workerCreditXNO: "0.125"`, `nativeSignaturesVerified: 4`, and seven rejected tamper checks: the Marketplace signature, each of four Nano signatures, the SEND balance, and the receipt-to-SEND link. All mutations are in memory. An HTTP error or missing data stops the check; it does not show that a payment failed.
 
 ## Replay captured evidence offline
 
-If the live endpoints are unreachable, use the [saved Hello World #5 evidence](hello-world-5.json), captured on **November 25, 2026 at 07:05:56 UTC**. Obtain this repository and the pinned native code first (or build the shared library before disconnecting). Then, with the same library from above:
+To use the [saved Hello World #5 evidence](hello-world-5.json), captured on **November 25, 2026 at 07:05:56 UTC**, run the [build block](#build-the-nano-signature-helper-on-linux) first. You can then disconnect and run the command below in the same shell, with Python 3.11+ and OpenSSL 3. No live verifier run is needed.
 
 ```sh
 python3 "$example/verify.py" --nano-lib "$build/nano-verify.so" --tamper-checks \
