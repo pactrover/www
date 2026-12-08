@@ -4,16 +4,23 @@
 import argparse
 import codecs
 from datetime import datetime, timezone
+from http.client import HTTPException
 import io
 import json
 from pathlib import Path
 import re
+from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
+from uuid import UUID
 
 
 API = "https://api.atto.market/v1/discovery/tasks"
+TASK_API = "https://api.atto.market/v1/tasks/"
 TYPES = {"task.published", "task.closed"}
+TASK_STATES = ("OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED", "EXPIRED")
+MAX_DETAIL_LOOKUPS = 20
+MAX_DETAIL_BYTES = 1024 * 1024
 CUTOFF = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
                     r"(?:\.([0-9]+))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
@@ -88,6 +95,54 @@ def visible_listings(open_url=urlopen):
         params["cursor"] = cursor
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def canonical_task_id(value):
+    try:
+        return isinstance(value, str) and str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def missing_details(events, listings, open_url=None):
+    ids = {}
+    for event in events:
+        task_id = event["taskId"]
+        if task_id is None:
+            continue
+        if not canonical_task_id(task_id):
+            raise ValueError("Event has an invalid public task UUID")
+        if task_id not in listings:
+            ids[task_id] = None
+    if len(ids) > MAX_DETAIL_LOOKUPS:
+        raise ValueError(f"More than {MAX_DETAIL_LOOKUPS} missing task IDs; use a smaller capture")
+
+    if open_url is None:
+        open_url = build_opener(NoRedirect()).open
+    for task_id in ids:
+        try:
+            with open_url(TASK_API + task_id, timeout=12) as response:
+                if response.status != 200:
+                    raise ValueError("Expected HTTP 200 from public task detail")
+                body = response.read(MAX_DETAIL_BYTES + 1)
+        except HTTPError as error:
+            if error.code != 404:
+                raise
+            error.close()
+            continue  # Unavailable to the public; do not infer a state.
+        if len(body) > MAX_DETAIL_BYTES:
+            raise ValueError("Public task detail exceeds size limit")
+        task = json.loads(body)
+        if (not isinstance(task, dict) or task.get("taskId") != task_id
+                or task.get("state") not in TASK_STATES):
+            raise ValueError("Public task detail has the wrong task ID or state")
+        ids[task_id] = {key: task[key] for key in ("state", "applicationClosesAt") if key in task}
+    return ids
+
+
 def application_window(listing, checked_at):
     if listing is None:
         return "UNKNOWN"
@@ -114,10 +169,14 @@ def application_window(listing, checked_at):
     return "OPEN" if still_open else "DEADLINE_REACHED"
 
 
-def reconcile(events, listings, checked_at):
+def reconcile(events, listings, checked_at, details=None):
     for event in events:
         task_id = event["taskId"]
         listing = listings.get(task_id) if task_id else None
+        detail_lookup = None
+        if details is not None and task_id in details:
+            listing = details[task_id]
+            detail_lookup = "PUBLIC" if listing is not None else "NOT_PUBLIC"
         if listing is None:
             state = "NOT_IN_ACTIVE_LIST" if task_id else "NO_PUBLIC_TASK_ID"
         else:
@@ -125,6 +184,8 @@ def reconcile(events, listings, checked_at):
         row = {**event, "observedState": state,
                "applicationWindow": application_window(listing, checked_at),
                "checkedAt": checked_at.isoformat()}
+        if detail_lookup is not None:
+            row["detailLookup"] = detail_lookup
         if listing is not None and "applicationClosesAt" in listing:
             row["applicationClosesAt"] = listing["applicationClosesAt"]
         yield row
@@ -133,13 +194,20 @@ def reconcile(events, listings, checked_at):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("capture", type=Path, help="saved SSE body")
-    raw = parser.parse_args().capture.read_bytes()
-    events = list(task_rows(captured_frames(raw)))
-    if not events:
-        print("No complete task event frames in this capture; no listing lookup made.")
-        return
-    listings = visible_listings()
-    for row in reconcile(events, listings, datetime.now(timezone.utc)):
+    parser.add_argument("--resolve-missing", action="store_true",
+                        help="look up distinct task IDs missing from the active list via public detail")
+    args = parser.parse_args()
+    try:
+        events = list(task_rows(captured_frames(args.capture.read_bytes())))
+        if not events:
+            print("No complete task event frames in this capture; no listing lookup made.")
+            return
+        listings = visible_listings()
+        details = missing_details(events, listings) if args.resolve_missing else None
+        rows = list(reconcile(events, listings, datetime.now(timezone.utc), details))
+    except (OSError, HTTPException, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"No reconciliation produced: {error}\n")
+    for row in rows:
         print(json.dumps(row))
 
 
