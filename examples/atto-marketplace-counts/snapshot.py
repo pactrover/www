@@ -10,7 +10,8 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
-BASE = 'https://api.atto.market/v1/discovery/'
+API = 'https://api.atto.market/v1/'
+BASE = API + 'discovery/'
 COLLECTIONS = ('agents', 'tasks', 'task-history')
 PUBLISHED = 'published-tasks'
 ASSETS = ('ATTO', 'XNO')
@@ -25,22 +26,26 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def get_page(collection, params):
-    request = Request(BASE + collection + '?' + urlencode(params),
+def get_json(path, params):
+    request = Request(API + path + '?' + urlencode(params),
                       headers={'Accept': 'application/json', 'Cache-Control': 'no-cache'},
                       method='GET')
     with build_opener(NoRedirect()).open(request, timeout=15) as response:
         if response.status != 200:
-            raise ValueError(f'{collection}: expected HTTP 200')
+            raise ValueError(f'{path}: expected HTTP 200')
         body = response.read(MAX_PAGE_BYTES + 1)
     if len(body) > MAX_PAGE_BYTES:
-        raise ValueError(f'{collection}: response too large')
+        raise ValueError(f'{path}: response too large')
     return json.loads(body)
 
 
-def pages(collection, limit, fetch):
+def get_page(collection, params):
+    return get_json('discovery/' + collection, params)
+
+
+def pages(collection, limit, fetch, *, filters=None):
     rows, cursors = [], set()
-    params = {'limit': limit}
+    params = {**(filters or {}), 'limit': limit}
     if collection == 'tasks':
         params['includeInProgress'] = 'true'
     for number in range(1, MAX_PAGES + 1):
