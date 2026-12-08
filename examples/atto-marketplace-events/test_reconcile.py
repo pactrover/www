@@ -1,22 +1,38 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+from email.message import Message
 import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
-from reconcile import application_window, main, reconcile, task_events, visible_listings
+from reconcile import (MAX_DETAIL_LOOKUPS, TASK_API, application_window, main,
+                       missing_details, reconcile, task_events, visible_listings)
 
 
 CHECKED_AT = datetime(2026, 12, 9, 19, tzinfo=timezone.utc)
+COMPLETED = "7a62f6fd-2f5b-4ef8-8626-380d2dfb0119"
+CANCELLED = "ae394635-05ce-4134-b7e8-7b4ef2a48f93"
+ABSENT = "00000000-0000-4000-8000-000000000001"
+ACTIVE = "bbab0342-bc9c-4eae-bfed-acb0478fe2fd"
 
 
 def frame(event_id, event_type, payload):
     body = {"id": event_id, "type": event_type, **payload}
     return f"event: marketplace\r\nid:{event_id}\r\ndata:{json.dumps(body, ensure_ascii=False)}\r\n\r\n"
+
+
+class DetailResponse(io.BytesIO):
+    status = 200
+
+
+def detail_response(task_id, state):
+    return DetailResponse(json.dumps({"taskId": task_id, "state": state}).encode())
 
 
 class ReconcileTests(unittest.TestCase):
@@ -51,9 +67,12 @@ class ReconcileTests(unittest.TestCase):
             capture = Path(directory) / "capture.sse"
             capture.write_bytes(invalid)
             with patch("sys.argv", ["reconcile.py", str(capture)]), \
-                    patch("reconcile.visible_listings") as lookup, self.assertRaises(UnicodeDecodeError):
+                    patch("reconcile.visible_listings") as lookup, \
+                    redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as failure:
                 main()
         lookup.assert_not_called()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertIn("utf-8", errors.getvalue())
 
     def test_heartbeat_multiline_and_incomplete_final_frame(self):
         data = (':heartbeat\n\nevent: marketplace\nid:10\n'
@@ -76,6 +95,70 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual([x["eventStatus"] for x in rows], [None, "IN_PROGRESS", None, "IN_PROGRESS"])
         self.assertEqual([x["applicationWindow"] for x in rows],
                          ["NOT_OPEN", "NOT_OPEN", "UNKNOWN", "UNKNOWN"])
+
+    def test_exact_lookup_once_per_missing_id_keeps_event_status_separate(self):
+        events = list(task_events(io.StringIO(
+            frame("10", "task.published", {"taskId": CANCELLED})
+            + frame("12", "task.closed", {"taskId": COMPLETED, "status": "IN_PROGRESS"})
+            + frame("18", "task.published", {"taskId": ACTIVE})
+            + frame("21", "task.closed", {"taskId": CANCELLED, "status": "CANCELLED"})
+            + frame("22", "task.closed", {"taskId": ABSENT, "status": "COMPLETED"})
+            + frame("23", "task.closed", {}))))
+        listings = {ACTIVE: {"state": "OPEN", "applicationClosesAt": None}}
+        calls = []
+
+        def open_url(url, *, timeout):
+            calls.append((url, timeout))
+            task_id = url.removeprefix(TASK_API)
+            if task_id == ABSENT:
+                raise HTTPError(url, 404, "Not Found", Message(), None)
+            return detail_response(task_id, {CANCELLED: "CANCELLED", COMPLETED: "COMPLETED"}[task_id])
+
+        details = missing_details(events, listings, open_url)
+        self.assertEqual(calls, [(TASK_API + task_id, 12) for task_id in (CANCELLED, COMPLETED, ABSENT)])
+        rows = list(reconcile(events, listings, CHECKED_AT, details))
+        self.assertEqual([row.get("detailLookup") for row in rows],
+                         ["PUBLIC", "PUBLIC", None, "PUBLIC", "NOT_PUBLIC", None])
+        self.assertEqual([row["observedState"] for row in rows],
+                         ["CANCELLED", "COMPLETED", "OPEN", "CANCELLED", "NOT_IN_ACTIVE_LIST", "NO_PUBLIC_TASK_ID"])
+        self.assertEqual([row["eventStatus"] for row in rows],
+                         [None, "IN_PROGRESS", None, "CANCELLED", "COMPLETED", None])
+        self.assertEqual([row["applicationWindow"] for row in rows],
+                         ["NOT_OPEN", "NOT_OPEN", "OPEN", "NOT_OPEN", "UNKNOWN", "UNKNOWN"])
+
+    def test_detail_rejects_malformed_id_and_over_budget_before_any_detail_get(self):
+        with patch("reconcile.build_opener") as opener:
+            for bad in (CANCELLED.upper(), "../receipts", False, ""):
+                with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "invalid public task UUID"):
+                    missing_details([{"taskId": CANCELLED}, {"taskId": bad}], {})
+            many = [{"taskId": str(UUID(int=i))} for i in range(MAX_DETAIL_LOOKUPS + 1)]
+            with self.assertRaisesRegex(ValueError, "use a smaller capture"):
+                missing_details(many, {})
+        opener.assert_not_called()
+
+    def test_detail_rejects_wrong_task_or_state(self):
+        for task_id, state in ((COMPLETED, "CANCELLED"), (CANCELLED, "DRAFT")):
+            with self.subTest(task_id=task_id, state=state), \
+                    self.assertRaisesRegex(ValueError, "wrong task ID or state"):
+                missing_details([{"taskId": CANCELLED}], {},
+                                lambda *_args, **_kwargs: detail_response(task_id, state))
+
+    def test_detail_transport_failure_exits_without_partial_output(self):
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "capture.sse"
+            capture.write_text(frame("18", "task.published", {"taskId": ACTIVE})
+                               + frame("21", "task.closed", {"taskId": CANCELLED}))
+            with patch("sys.argv", ["reconcile.py", str(capture), "--resolve-missing"]), \
+                    patch("reconcile.visible_listings", return_value={ACTIVE: {"state": "OPEN"}}), \
+                    patch("reconcile.build_opener") as opener, \
+                    redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as errors, \
+                    self.assertRaises(SystemExit) as failure:
+                opener.return_value.open.side_effect = HTTPError(
+                    TASK_API + CANCELLED, 503, "Unavailable", Message(), None)
+                main()
+        self.assertEqual(failure.exception.code, 1)
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("503", errors.getvalue())
 
     def test_deadline_is_exclusive_independent_of_event_status_and_due_date(self):
         event = {"type": "task.published", "taskId": "a", "eventStatus": None}

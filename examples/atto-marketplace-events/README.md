@@ -9,11 +9,12 @@ Requires curl and Python 3.9 or later (standard library only). From this directo
 ```sh
 stream='https://api.atto.market/v1/discovery/events?types=task.published,task.closed'
 rc=0
-curl -fsSN --max-time 8 -H 'Accept: text/event-stream' -o task-events.sse "$stream" || rc=$?
+code=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
+  -o task-events.sse -w '%{http_code}' "$stream") || rc=$?
 # 28 is curl's deadline for this intentionally bounded read.
-case "$rc" in
-  0|28) python3 reconcile.py task-events.sse ;;
-  *) printf 'Capture failed (curl exit %s).\n' "$rc" >&2; false ;;
+case "$code:$rc" in
+  200:0|200:28) python3 reconcile.py task-events.sse ;;
+  *) printf 'Capture failed (HTTP %s, curl exit %s).\n' "$code" "$rc" >&2; false ;;
 esac
 ```
 
@@ -46,6 +47,25 @@ Reconnecting with `Last-Event-ID: 11` returned just event `12` in the six-second
 On December 5, the same capture command replayed events `11` and `12` again. Their listing was now absent from the active collection, and its [signed-out task detail](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119.md) reported `COMPLETED`. The replay still reported the original event statuses. On December 6, event `18` for [Pactrover's Windows/macOS pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd.md) resolved to `OPEN` with `applicationClosesAt: 2026-12-09T19:00:00Z`, distinct from the December 12 delivery deadline. The at-cutoff and already-past cases are exercised with offline fixtures; they are not claims about the pilot's live state after December 9.
 
 Run the offline parser and pagination tests with `python3 -m unittest -v test_reconcile.py` from this directory.
+
+### Resolve tasks that left the active list
+
+If the replay says `NOT_IN_ACTIVE_LIST`, pass the same capture back with `--resolve-missing`:
+
+```sh
+python3 reconcile.py task-events.sse --resolve-missing
+```
+
+This adds one anonymous [public task detail GET](https://atto.market/openapi.json) per distinct missing task ID, up to 20 IDs. It leaves tasks already found in active discovery alone. `detailLookup: PUBLIC` means the exact listing supplied `observedState`; `eventStatus` still comes from the original frame. HTTP 404 yields `detailLookup: NOT_PUBLIC` and leaves the state unresolved (`NOT_IN_ACTIVE_LIST`, application window `UNKNOWN`). It does not mean the task was cancelled, completed or unpaid. A different HTTP or data error, or more than 20 missing IDs, stops without a report. Use a smaller capture or inspect an exact listing yourself rather than assuming the unresolved tasks share a state.
+
+In a signed-out check on **December 8, 2026 at 00:08 UTC**, both events below were absent from the active list. The exact lookups distinguished them:
+
+| Replay frame | Status in the frame | State on the exact public listing |
+| --- | --- | --- |
+| `21` · `task.closed` | `CANCELLED` | [`CANCELLED` — Pactrover's n8n Cloud pilot](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93.md) |
+| `12` · `task.closed` | `IN_PROGRESS` | [`COMPLETED` — a different task](https://atto.market/tasks/7a62f6fd-2f5b-4ef8-8626-380d2dfb0119.md) |
+
+Both returned `applicationWindow: NOT_OPEN`. These are separate public reads, not an atomic snapshot, a settlement check, or a reason to take action on a task.
 
 ## Start a Services shortlist with the catalog, not event replay
 
