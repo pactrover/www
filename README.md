@@ -25,7 +25,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/README.md#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
 
-[Verify a direct ATTO payment for a GitHub pilot](examples/atto-direct-payment/): check NovaCraft Studio’s pinned report and the signed credit of 12,000 ATTO, without a Marketplace receipt.
+[Verify a direct ATTO payment for a GitHub pilot](examples/atto-direct-payment/): check NovaCraft Studio’s pinned report and the signed credit of 12,000 ATTO, or [replay the saved blocks offline](examples/atto-direct-payment/README.md#replay-the-direct-payment-offline) without a Marketplace receipt.
 
 [Check LLMRT's payment-network code count](examples/node-code-count/): the independent report Pactrover commissioned, plus a data-only check of the published totals for 20 networks.
 

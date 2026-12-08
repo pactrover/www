@@ -1,4 +1,4 @@
-"""Check the published NovaCraft pilot report and its direct ATTO payment (GET only)."""
+"""Check the NovaCraft pilot's direct ATTO payment from public or saved records."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -28,9 +28,12 @@ AGREED_ATOMIC = 12_000_000_000_000
 SEND_HASH = '6AD065A5823C93809EC88340DD5DECC911D1D4791ADFC65AF8A354F57928F8AB'
 OPEN_HASH = '8CEB0186795BA222110F5E53F082A2845D676D76942A0485C9265499B8E57F90'
 ATOMIC_PER_ATTO = 1_000_000_000
+EVIDENCE_SCHEMA = 'pactrover-direct-atto-payment-v1'
+REPORT_LIMIT = 64 * 1024
 
 
 def check_report(data):
+    native.need(len(data) <= REPORT_LIMIT, 'oversized report')
     digest = hashlib.sha256(data).hexdigest()
     native.need(digest == REPORT_SHA256, 'report SHA-256 mismatch')
     return digest
@@ -56,27 +59,43 @@ def utc_ms(value):
     return datetime.fromtimestamp(seconds, timezone.utc).replace(microsecond=millis * 1000).isoformat()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--tamper-checks', action='store_true', help='test in-memory alterations')
-    args = parser.parse_args()
-    report_limit = 64 * 1024
+def fetch_report():
     with build_opener(native.NoRedirect()).open(REPORT, timeout=15) as response:
-        report = response.read(report_limit + 1)
-    native.need(len(report) <= report_limit, 'oversized report')
-    digest = check_report(report)
+        return response.read(REPORT_LIMIT + 1)
 
-    send_tx = native.transaction(SEND_HASH)
+
+def offline_reader(path):
+    with path.open('rb') as stream:
+        payload = stream.read(native.MAX_JSON_BYTES + 1)
+    native.need(len(payload) <= native.MAX_JSON_BYTES, 'oversized evidence bundle')
+    bundle = native.parse(payload)
+    native.need(isinstance(bundle, dict) and bundle.get('schema') == EVIDENCE_SCHEMA,
+                'unknown direct payment evidence schema')
+    responses = bundle.get('responses')
+    if not isinstance(responses, dict):
+        raise ValueError('evidence responses must be an object')
+
+    def load(url):
+        native.need(url in responses, f'missing saved transaction: {url}')
+        return responses[url]
+
+    return load
+
+
+def verify(load, report, tamper_checks):
+    digest = check_report(report) if report is not None else None
+    send_tx = native.transaction(SEND_HASH, load)
     send = native.verify_block(send_tx, SEND_HASH)
     native.need(send['type'] == 'SEND', 'wrong SEND block type')
     prior_hash = send['previous']
-    before = native.verify_block(native.transaction(prior_hash), prior_hash)
-    opened = native.verify_block(native.transaction(OPEN_HASH), OPEN_HASH)
+    before = native.verify_block(native.transaction(prior_hash, load), prior_hash)
+    opened = native.verify_block(native.transaction(OPEN_HASH, load), OPEN_HASH)
     debit, credit = check_credit(send, before, opened, SEND_HASH, AGREED_RECIPIENT, AGREED_ATOMIC)
     negative = []
-    if args.tamper_checks:
+    if tamper_checks:
         reject = native.rejected
-        negative.append(reject('changed report bytes', 'report SHA-256 mismatch', check_report, report + b'\n'))
+        if report is not None:
+            negative.append(reject('changed report bytes', 'report SHA-256 mismatch', check_report, report + b'\n'))
         negative.append(reject('changed signed SEND amount', 'native block hash mismatch', native.verify_block,
                                dict(send_tx, block=dict(send, amount=debit + 1)), SEND_HASH))
         negative.append(reject('corrupted native signature', 'Ed25519 verification failed', native.verify_block,
@@ -92,7 +111,7 @@ def main():
         negative.append(reject('wrong sender balance delta', 'signed balance changes do not match SEND', check_credit,
                                send, dict(before, balance=native.number(before['balance']) + 1), opened, SEND_HASH,
                                AGREED_RECIPIENT, AGREED_ATOMIC))
-    print(json.dumps({
+    return {
         'report_commit': REPORT_COMMIT,
         'report_sha256': digest,
         'network': 'LIVE',
@@ -107,7 +126,28 @@ def main():
         'marketplace_receipt_checked': False,
         'independent_network_finality_checked': False,
         'rejected_tamper_checks': negative,
-    }, indent=2))
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--offline-evidence', type=Path, help='read saved blocks only; never fetch')
+    parser.add_argument('--report-file', type=Path, help='also check these local report bytes in offline mode')
+    parser.add_argument('--tamper-checks', action='store_true', help='test in-memory alterations')
+    args = parser.parse_args()
+    if args.report_file is not None and args.offline_evidence is None:
+        parser.error('--report-file requires --offline-evidence')
+    if args.offline_evidence is None:
+        load, report = native.read, fetch_report()
+    else:
+        load, report = offline_reader(args.offline_evidence), None
+        if args.report_file is not None:
+            with args.report_file.open('rb') as stream:
+                report = stream.read(REPORT_LIMIT + 1)
+    result = verify(load, report, args.tamper_checks)
+    if args.offline_evidence is not None:
+        result['evidence_mode'] = 'offline'
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':
