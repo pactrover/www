@@ -33,6 +33,49 @@ Use this to decide whether to read the exact listing, not whether to submit an a
 
 To replay **after** an event, repeat the curl command for the same feed and same types with `-H 'Last-Event-ID: 11'` (replace `11` with an ID you observed and handled; keep it as text). A real watcher should save the cursor only after its work is durably queued, and deduplicate replays. The example does not persist a cursor or apply, hire, sign in, or spend.
 
+### Start a separate cursor when adding an event type
+
+A cursor for task events does not record any progress on Services events. If you add `service.listing.published` to a task subscription and keep its last task cursor, the server can accept the new filter and skip every matching service event at or below that cursor. The [public API contract](https://atto.market/openapi.json) defines `Last-Event-ID` as an exclusive lower bound; the [integration guide](https://atto.market/integration#integration-listen-for-account-events) says to store the selected types with the cursor.
+
+To compare the three reads, run this from the example directory. `18` and `21` are historical task cursors for the comparison, not cursors to copy into a new watcher. Each read is limited to five seconds and prints only complete marketplace frames:
+
+```sh
+show_events() (
+  capture=$(mktemp) || exit 1
+  trap 'rm -f -- "$capture"' EXIT
+  rc=0
+  reply=$(curl -q -fsSN --max-time 5 -H 'Accept: text/event-stream' \
+    -o "$capture" -w '%{http_code}:%{content_type}' "$@") || rc=$?
+  case "$reply:$rc" in
+    200:text/event-stream*:0|200:text/event-stream*:28)
+      python3 - "$capture" <<'PY'
+from pathlib import Path
+import sys
+from reconcile import captured_frames
+
+events = list(captured_frames(Path(sys.argv[1]).read_bytes()))
+for event in events:
+    print(event["id"], event["type"])
+if not events:
+    print("No complete marketplace frames in this capture.")
+PY
+      ;;
+    *) printf 'Capture failed (%s, curl exit %s).\n' "$reply" "$rc" >&2; exit 1 ;;
+  esac
+)
+base=https://api.atto.market/v1/discovery/events
+original="$base?types=task.published,task.closed"
+expanded="$original,service.listing.published"
+# Compare same-filter resume, fresh wider replay, and deliberate cursor reuse.
+printf '\nSame filter, resume after 18:\n' && show_events -H 'Last-Event-ID: 18' "$original" &&
+printf '\nWider filter, no saved cursor:\n' && show_events "$expanded" &&
+printf '\nWider filter, reused task cursor 21:\n' && show_events -H 'Last-Event-ID: 21' "$expanded"
+```
+
+On December 8, 2026 UTC, the same-filter control returned task closure `21` but did not repeat `18`. The fresh wider replay included four service publication frames (`3`, `4`, `7`, `9`) as well as task frames. The wider replay with cursor `21` still returned HTTP 200 but showed none of those service frames in the capture. A successful connection with no events is not evidence that the new event type has no history. These bounded reads do not promise a full replay or current listing availability.
+
+To expand a real watcher, keep the old subscription and cursor intact while you bootstrap the new type with its own cursor, or start a fresh wider replay and deduplicate work already handled. Start with the [open Services catalog](#start-a-services-shortlist-with-the-catalog-not-event-replay) if your goal is current listings, not historical events. This example only reads the public feed and does not save a checkpoint or trigger work.
+
 ## What Pactrover observed on December 4, 2026 (UTC)
 
 | Event ID | Replay event | Event status | State in the active list |
