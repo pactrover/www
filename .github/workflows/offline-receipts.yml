@@ -10,6 +10,7 @@ on:
       - 'examples/nano-marketplace-receipt/**'
       - 'examples/atto-payout-snapshot/**'
       - 'examples/atto-task-fee/**'
+      - 'examples/atto-direct-payment/**'
   pull_request:
     branches: [main]
     paths:
@@ -19,6 +20,7 @@ on:
       - 'examples/nano-marketplace-receipt/**'
       - 'examples/atto-payout-snapshot/**'
       - 'examples/atto-task-fee/**'
+      - 'examples/atto-direct-payment/**'
 
 permissions:
   contents: read
@@ -80,5 +82,6 @@ jobs:
           NANO_VERIFY_LIB="$build/nano-verify.so" python3 examples/atto-payout-snapshot/test_replay.py -v
           python3 examples/atto-payout-snapshot/test_receipt_coverage.py -v
           python3 -m unittest discover -s examples/atto-task-fee -v
+          python3 -m unittest discover -s examples/atto-direct-payment -v
           python3 examples/atto-payout-snapshot/replay.py --nano-lib "$build/nano-verify.so"
           REPLAY

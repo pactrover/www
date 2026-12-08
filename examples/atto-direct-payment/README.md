@@ -21,3 +21,24 @@ python3 examples/atto-direct-payment/verify.py --tamper-checks
 The script sends anonymous HTTPS GETs for the pinned Markdown and three node records. It uses the [existing native block checker](../atto-receipt/verify.py) to recompute all three block hashes and verify their Ed25519 signatures, then checks the account and amount against this case’s fixed public terms. The seven negative checks alter only in-memory data. A fetch failure gives a nonzero exit; it is not evidence of nonpayment.
 
 The report hash, GitHub comments, and signed blocks are separate evidence. The payment does not sign the work terms or the report, and the script does not authenticate control of the GitHub handles, grade the work, or independently check consensus or finality. It trusts the public record for the case inputs and fetches signed blocks from one public node. For a payment with a signed platform statement, see the [Marketplace receipt examples](../atto-receipt/).
+
+## Replay the direct payment offline
+
+If the node is unavailable, you can still verify the three signed transaction records [captured from the public Atto LIVE node on December 8, 2026](nova-craft-credit.json). With Python 3 and OpenSSL 3 already installed, run this from the repository root:
+
+```sh
+python3 examples/atto-direct-payment/verify.py \
+  --offline-evidence examples/atto-direct-payment/nova-craft-credit.json --tamper-checks
+```
+
+This verifies the SEND, its immediate predecessor, and the linked recipient OPEN. The saved records show a sender debit and recipient credit of `12000000000000` atomic each (12,000 ATTO). Six in-memory tamper checks must be rejected. Missing or invalid saved records fail the check; offline mode never retries against a live endpoint. The capture time is not the payment time. This does not independently check consensus, proof of work, or current balances.
+
+`report_sha256: null` means the script did not read the worker's report. To check its content hash too, save the [raw commit-pinned Markdown](https://raw.githubusercontent.com/z121245017-ai/novacraft-samples/81df8bad76f57758cf1701338dced5e939c3a3b7/pactrover-pilot/2026-11-24-atto-nano-boundary-pilot.md) as `pilot-report.md` before disconnecting. Then run:
+
+```sh
+python3 examples/atto-direct-payment/verify.py \
+  --offline-evidence examples/atto-direct-payment/nova-craft-credit.json \
+  --report-file pilot-report.md --tamper-checks
+```
+
+This adds a seventh tamper check and reports the verified hash. The snapshot doesn't redistribute the worker's Markdown or include a Marketplace receipt.
