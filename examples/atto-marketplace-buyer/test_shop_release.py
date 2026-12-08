@@ -19,6 +19,7 @@ ROW = {
     'asset': 'ATTO', 'priceAtomic': '10000000000000',
 }
 INVENTORY = {'available': 9, 'sold': 1, 'reserved': 0, 'allTimeSold': 1}
+USD = {'price': '0.38010974411248876', 'timestamp': '2026-11-30T14:48:40Z'}
 
 
 class ShopReleaseTest(unittest.TestCase):
@@ -33,14 +34,50 @@ class ShopReleaseTest(unittest.TestCase):
 
         def get(url):
             calls.append(url)
-            return {**ROW, 'inventory': INVENTORY, 'summaryMarkdown': 'Not part of the report'}
+            return {**ROW, 'inventory': INVENTORY, 'indicativePrice': {'usd': USD},
+                    'summaryMarkdown': 'Not part of the report'}
 
         result = shop.inspect(PRODUCT, get=get)
         self.assertEqual(calls, [URL])
         self.assertEqual(result['inventory'], INVENTORY)
+        self.assertEqual(result['indicativeUsd'], USD)
         self.assertEqual(result['comparison'], 'not_requested')
         self.assertNotIn('summaryMarkdown', result)
         self.assertTrue(result['observedAt'].endswith('+00:00'))
+
+    def test_missing_or_unusable_estimate_is_not_zero_or_a_read_error(self):
+        self.assertIsNone(shop.inspect(PRODUCT, get=lambda _: ROW)['indicativeUsd'])
+        for value in (None, {}, {'usd': []}, {'usd': {'price': '0'}},
+                      {'usd': {**USD, 'price': 0}}, {'usd': {**USD, 'price': '-1'}},
+                      {'usd': {**USD, 'timestamp': '2026-02-31T12:00:00Z'}},
+                      {'usd': {**USD, 'timestamp': '2026-11-30T14:48:40'}}):
+            with self.subTest(value=value):
+                result = shop.inspect(PRODUCT, get=lambda _: {**ROW, 'indicativePrice': value})
+                self.assertIsNone(result['indicativeUsd'])
+                self.assertEqual(result['priceAtomic'], ROW['priceAtomic'])
+        zero = {'price': '0', 'timestamp': '2026-11-30T14:48:40.123+00:00'}
+        result = shop.inspect(PRODUCT, get=lambda _: {**ROW, 'indicativePrice': {'usd': zero}})
+        self.assertEqual(result['indicativeUsd'], zero)
+
+    def test_estimate_changes_do_not_change_reviewed_native_terms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            first = {**ROW, 'indicativePrice': {'usd': USD}}
+            code, out, err = self.run_cli(lambda _: first, '--save', str(path))
+            self.assertEqual((code, out, err), (0, '', ''))
+            before = path.read_bytes()
+            self.assertEqual(json.loads(before)['indicativeUsd'], USD)
+            newer = {'price': '0.381', 'timestamp': '2026-12-01T10:00:00Z'}
+            live = {**ROW, 'indicativePrice': {'usd': newer}}
+            code, out, err = self.run_cli(lambda _: live, '--against', str(path))
+            report = json.loads(out)
+            self.assertEqual((code, err, report['comparison'], report['changedFields']), (0, '', 'match', []))
+            self.assertEqual(report['indicativeUsd'], newer)
+            code, out, err = self.run_cli(lambda _: {**first, 'priceAtomic': '20000000000000'},
+                                          '--against', str(path))
+            self.assertEqual((code, err), (3, ''))
+            self.assertEqual(json.loads(out)['changedFields'], ['priceAtomic'])
+            self.assertEqual(path.read_bytes(), before)
 
     def test_absence_zero_and_malformed_inventory_are_distinct(self):
         missing = shop.inspect(PRODUCT, get=lambda _: ROW)

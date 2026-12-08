@@ -58,6 +58,24 @@ def terms(row, product_id):
     return {key: row[key] for key in TERMS}
 
 
+def indicative_usd(row):
+    indicative = row.get('indicativePrice')
+    usd = indicative.get('usd') if isinstance(indicative, dict) else None
+    if not isinstance(usd, dict):
+        return None
+    price, timestamp = usd.get('price'), usd.get('timestamp')
+    if (not isinstance(price, str) or not re.fullmatch(r'(0|[1-9][0-9]*)(\.[0-9]+)?', price) or
+            not isinstance(timestamp, str) or not re.fullmatch(
+                r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|\+00:00)',
+                timestamp)):
+        return None
+    try:
+        datetime.strptime(timestamp[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    return {'price': price, 'timestamp': timestamp}
+
+
 def inspect(product_id, *, previous=None, get=fetch):
     uuid_text(product_id)
     old = terms(previous, product_id) if previous is not None else None
@@ -73,6 +91,7 @@ def inspect(product_id, *, previous=None, get=fetch):
         **live,
         'listingUrl': f'https://atto.market/shop/{product_id}',
         'observedAt': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'indicativeUsd': indicative_usd(row),
         'inventory': inventory,
         'comparison': 'not_requested' if changed is None else 'changed' if changed else 'match',
         'changedFields': changed,
