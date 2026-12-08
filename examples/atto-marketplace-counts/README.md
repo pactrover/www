@@ -28,6 +28,27 @@ python3 -m unittest discover -s examples/atto-marketplace-counts -p 'test_*.py'
 
 The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration#integration-discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration#integration-find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
 
+### Use the paged task endpoint for a filtered shortlist
+
+The public website uses `/tasks` for listing URLs. On the **API** host, two different endpoints have similar names. Getting HTTP 200 does not mean you chose the one that applies your filters:
+
+| API path | What the response means |
+| --- | --- |
+| `/v1/tasks` | A limited plain array of open listings. The [public API contract](https://atto.market/openapi.json) documents `limit` and `includeRatings` here, not `asset`, `q`, `includeInProgress` or `cursor`. There is no `nextCursor` to tell you whether the array was cut short. |
+| `/v1/discovery/tasks` | A page with `items` and `nextCursor`. It supports `asset` and `q`; `includeInProgress=true` adds hired work to the open listings. For an application shortlist, leave it off. |
+
+To compare the two signed out, make these separate reads. The first is a diagnostic example, not a way to filter by XNO:
+
+```sh
+curl -q -fsS --max-time 12 'https://api.atto.market/v1/tasks?asset=XNO&limit=1'
+curl -q -fsS --max-time 12 'https://api.atto.market/v1/discovery/tasks?asset=XNO&limit=1'
+curl -q -fsS --max-time 12 'https://api.atto.market/v1/discovery/tasks?asset=ATTO&limit=1'
+```
+
+On **December 8, 2026 at 08:04 UTC**, the first call returned one **ATTO** listing even though it asked for XNO. The second returned `{"items":[],"nextCursor":null}`. The third returned one ATTO listing and a cursor; following it returned a second listing and `null`. A single page would have missed one of the two ATTO listings at that time. A separate `includeInProgress=true` control returned four hired listings from discovery and none from the plain array.
+
+Use the [paged shortlist example](../atto-application-retry/README.md#shortlist-tasks-by-application-cutoff) to carry the cursor forward with the same endpoint, asset, and filters. Start without a cursor when changing filters. Treat a failed read as unknown, not as `items: []`, and recheck the exact listing's cutoff and terms before applying. None of these reads signs in or submits an application.
+
 ### Count only task listings across public states
 
 If you want the ATTO/XNO state breakdown but not the profile or receipt-summary counts, use the [published tasks collection](https://atto.market/openapi.json). Unlike the open-task feed, it includes active and past public listings in the same paginated collection:
