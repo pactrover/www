@@ -70,6 +70,45 @@ class ShopReleaseTest(unittest.TestCase):
         self.assertEqual(json.loads(out)['changedFields'],
                          ['releaseId', 'releaseSequence', 'releaseHash', 'manifestHash'])
 
+    def test_save_creates_a_snapshot_that_can_be_compared(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            code, out, err = self.run_cli(lambda _: ROW, '--save', str(path))
+            self.assertEqual((code, out, err), (0, '', ''))
+            before = path.read_bytes()
+            self.assertEqual(json.loads(before)['comparison'], 'not_requested')
+            code, out, err = self.run_cli(lambda _: ROW, '--against', str(path))
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual(json.loads(out)['comparison'], 'match')
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_save_refuses_to_replace_a_snapshot_created_during_fetch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            baseline = json.dumps(ROW).encode('utf-8')
+
+            def get(_):
+                path.write_bytes(baseline)
+                return {**ROW, 'priceAtomic': '20000000000000'}
+
+            code, out, err = self.run_cli(get, '--save', str(path))
+            self.assertEqual((code, out), (1, ''))
+            self.assertIn('refusing to overwrite', err)
+            self.assertEqual(path.read_bytes(), baseline)
+
+    def test_failed_or_invalid_read_does_not_create_save_file(self):
+        def not_found(url):
+            raise HTTPError(url, 404, 'Not Found', Message(), None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            for get, message in ((not_found, 'HTTP 404'), (lambda _: {}, 'requested product ID')):
+                with self.subTest(message=message):
+                    code, out, err = self.run_cli(get, '--save', str(path))
+                    self.assertEqual((code, out), (1, ''))
+                    self.assertIn(message, err)
+                    self.assertFalse(path.exists())
+
     def test_exact_xno_price_and_same_release_price_change(self):
         price = '100000000000000000000000000001'
         live = {**ROW, 'asset': 'XNO', 'priceAtomic': price}
