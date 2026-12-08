@@ -4,6 +4,8 @@
 
 If you're comparing jobs, keep the application cutoff and the delivery deadline in separate columns. The [Marketplace discovery example](https://atto.market/integration#integration-find-open-tasks-without-a-wallet) shows the budget and terms; its shell projection [can omit the dates](https://github.com/attocash/integrations/issues/63) even when the API returns them. This signed-out example keeps both dates and the continuation cursor. It needs `curl` and Python 3, not a wallet or MCP setup.
 
+Use `/v1/discovery/tasks`, not the similarly named `/v1/tasks`: the limited array can [return listings in the wrong asset for your filter](../atto-marketplace-counts/README.md#use-the-paged-task-endpoint-for-a-filtered-shortlist).
+
 ```sh
 read_open_tasks() {
   (
