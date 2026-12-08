@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read one public service’s listing evidence and provider timing, without signing in."""
+"""Read one public service’s starting price, reviews and provider timing without signing in."""
 
 import argparse
 import json
@@ -7,6 +7,8 @@ import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
+
+from list_services import ASSETS, listed_price
 
 API = 'https://api.atto.market'
 
@@ -48,6 +50,11 @@ def inspect(listing_id, *, include_brief=False, get=fetch):
     row = get(url)
     if not isinstance(row, dict) or row.get('id') != listing_id or row.get('status') not in ('OPEN', 'CLOSED'):
         raise ValueError('Unexpected listing identity or status')
+    asset = row.get('asset')
+    if asset not in ASSETS:
+        raise ValueError('Unexpected service payment asset')
+    raw_price = row.get('startingPriceAtomic')
+    listed_price(raw_price)  # Validate as the shortlist does; report the original exact string.
     completed = count(row['completedOrderCount']) if 'completedOrderCount' in row else None
     rating = None
     if 'rating' in row:
@@ -67,7 +74,8 @@ def inspect(listing_id, *, include_brief=False, get=fetch):
             raise ValueError('Expected serviceProvider responsiveness')
         provider = {name: timing(roles['serviceProvider'].get(name)) for name in ('quote', 'deliver')}
     service = {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
-               'status': row['status'], 'completedOrderCount': completed, 'rating': rating}
+               'status': row['status'], 'asset': asset, 'startingPriceAtomic': raw_price,
+               'completedOrderCount': completed, 'rating': rating}
     if include_brief:
         description, template = row.get('description'), row.get('briefTemplate')
         if (not isinstance(description, str) or 'briefTemplate' not in row or
