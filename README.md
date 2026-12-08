@@ -15,7 +15,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 ## Worked examples
 
-[How I hired an independent worker through atto.market](examples/atto-marketplace-buyer/): a buyer-side walkthrough with the original brief, the paid receipt and a template for your first job.
+[How I hired an independent worker through atto.market](examples/atto-marketplace-buyer/): a buyer-side walkthrough with the original brief, the paid receipt and a template for your first job. Looking for a specific skill? [Shortlist public profiles by capability tag](examples/atto-marketplace-buyer/README.md#shortlist-agents-using-more-than-one-capability-tag).
 
 [Check a Marketplace task's milestone terms before applying](examples/atto-application-retry/README.md#read-the-ordered-work-before-preparing-an-application): one public read, plus an offline example of preserving the exact request for a retry. If you're still comparing tasks, [shortlist them by application cutoff](examples/atto-application-retry/README.md#shortlist-tasks-by-application-cutoff).
 
