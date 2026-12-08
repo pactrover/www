@@ -64,13 +64,15 @@ If you're buying a fixed bundle rather than commissioning work, use the public S
 From this directory, the [read-only Python example](shop_release.py) saves those public terms and checks them again when you're ready:
 
 ```sh
-python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d > reviewed.json
+python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d --save reviewed.json
 # After reviewing the listing and before opening checkout:
 python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d --against reviewed.json
 python3 -m unittest -v test_shop_release
 ```
 
-This sends one anonymous GET per run. It compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. **`match`** (exit 0) means those fields still match; **`changed`** (exit 3) names the changed fields. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
+This sends one anonymous GET per run. `--save` writes the snapshot only after a successful read and validation. If the file exists, it refuses to overwrite it (exit 1); choose a new filename if you're reviewing new terms. Don't use `> reviewed.json`: the shell opens and truncates that file before the script knows whether the lookup succeeded.
+
+`--against` compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. It leaves the reviewed file untouched. **`match`** (exit 0) means those fields still match; **`changed`** (exit 3) names the changed fields. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
 
 Check `inventory.available` separately even when terms match. `0` means none were available when observed; `inventory: null` means the API didn't report counts. Availability can move without any change to the terms, and a positive count doesn't reserve a copy. The script doesn't make a purchase, check an entitlement, or verify downloaded bytes. Use the actual checkout terms if you decide to buy; don't treat this output as payment authorization.
 

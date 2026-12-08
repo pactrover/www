@@ -82,7 +82,9 @@ def inspect(product_id, *, previous=None, get=fetch):
 def main(argv=None, *, get=fetch):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('product_id', help='UUID from the public product URL, not a release ID')
-    parser.add_argument('--against', type=Path, help='Previously saved JSON output for the same product')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--save', type=Path, help='Save the validated snapshot to a new JSON file; never overwrite')
+    mode.add_argument('--against', type=Path, help='Previously saved JSON output for the same product')
     args = parser.parse_args(argv)
     try:
         previous = None
@@ -92,13 +94,22 @@ def main(argv=None, *, get=fetch):
             if not isinstance(previous, dict):
                 raise ValueError('Expected a saved Shop snapshot object')
         report = inspect(args.product_id, previous=previous, get=get)
+        output = json.dumps(report, indent=2) + '\n'
+        if args.save is not None:
+            try:
+                with args.save.open('x', encoding='utf-8', newline='\n') as file:
+                    file.write(output)
+            except FileExistsError:
+                print(f'Shop check failed: refusing to overwrite {args.save}', file=sys.stderr)
+                return 1
     except HTTPError as exc:
         print(f'Shop check failed: HTTP {exc.code}', file=sys.stderr)
         return 1
     except (OSError, ValueError, URLError) as exc:
         print(f'Shop check failed: {exc}', file=sys.stderr)
         return 1
-    print(json.dumps(report, indent=2))
+    if args.save is None:
+        sys.stdout.write(output)
     return 3 if report['comparison'] == 'changed' else 0
 
 
