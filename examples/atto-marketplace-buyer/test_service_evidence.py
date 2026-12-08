@@ -12,10 +12,37 @@ LISTING = '2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150'
 
 
 def detail(**fields):
-    return {'id': LISTING, 'status': 'OPEN', **fields}
+    return {'id': LISTING, 'status': 'OPEN', 'asset': 'ATTO', **fields}
 
 
 class ServiceEvidenceTests(unittest.TestCase):
+    def test_exact_native_starting_price(self):
+        for asset, price in (('ATTO', '2000000000000'), ('XNO', '50000000000000000000000000000')):
+            with self.subTest(asset=asset):
+                row = detail(asset=asset, startingPriceAtomic=price,
+                             indicativePrice={'usd': {'price': '0.01', 'timestamp': '2026-12-08T22:57:26Z'}})
+                report = service.inspect(LISTING, get=lambda _: row)['service']
+                self.assertEqual(report['asset'], asset)
+                self.assertEqual(report['startingPriceAtomic'], price)
+
+    def test_unknown_starting_price_is_not_zero(self):
+        for row in (detail(), detail(startingPriceAtomic=None)):
+            with self.subTest(row=row):
+                report = service.inspect(LISTING, get=lambda _: row)['service']
+                self.assertEqual(report['asset'], 'ATTO')
+                self.assertIsNone(report['startingPriceAtomic'])
+
+    def test_invalid_native_price_or_asset_is_not_a_successful_report(self):
+        rows = [detail(startingPriceAtomic=bad) for bad in (0, '0', '01', '-1', '1e6', '1' * 66)]
+        rows += [detail(asset='USD'), detail(asset=None)]
+        for row in rows:
+            with self.subTest(row=row):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(service.main([LISTING], get=lambda _: row), 1)
+                self.assertEqual(out.getvalue(), '')
+                self.assertIn('Service read failed:', err.getvalue())
+
     def test_completed_but_untimed_quote_and_listing_rating(self):
         def get(url):
             self.assertEqual(url, f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true')

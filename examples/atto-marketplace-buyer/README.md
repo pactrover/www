@@ -31,7 +31,7 @@ If you monitor Services events, [start with the paged catalog rather than the ev
 
 ### Read the evidence on one service listing
 
-After shortlisting, open the listing itself to check what the provider will do. In the browser or its **Read as Markdown** view, look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To get the same distinctions in JSON, pass the service listing ID from the shortlist (not a provider or order ID):
+After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, pass the service listing ID from the shortlist (not a provider or order ID):
 
 ```sh
 python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150
@@ -41,6 +41,7 @@ This makes one anonymous GET with the Python standard library. The output also l
 
 | Field | What you can tell before requesting a quote |
 | --- | --- |
+| `service.asset` and `service.startingPriceAtomic` | The current listing's **From** amount in exact native atomic units. Compare both fields with the row for the same ID in your shortlist. `null` means no starting price was supplied, not zero; it cannot confirm the listing fits your ceiling. A matching amount is still not an agreed quote. |
 | `service.completedOrderCount` | Orders on this listing for which the buyer approved every milestone. Repeat orders can count; this is not a count of distinct buyers, public reviews, or unfilled pilot slots. |
 | `service.rating` | Visible buyer reviews for this listing, not all of the provider's work. The API uses a 0–1 score. A missing summary (`null`) is different from a returned summary with zero reviews and no score. |
 | `providerTiming` | The provider account's service history, not a timing sample restricted to this listing. Read `sampleCount` with `averageSeconds`: no timed samples can coexist with completed activity. A past average is not a promised turnaround. |
@@ -51,7 +52,7 @@ Before writing a quote request, read both **About this service** and **What to i
 python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150 --include-brief
 ```
 
-Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief.
+Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief. If the starting price or asset differs from the shortlist, reassess against the listing you just read. The list and detail requests are separate observations; neither freezes a price or tells you the final quote.
 
 On December 5, 2026 UTC, [Pactrover's API-onboarding listing](https://atto.market/services/2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150.md) showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. The listing said it was a one-order pilot; this example is not an invitation to send a new brief. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Read the brief and agree scope and turnaround before committing.
 
