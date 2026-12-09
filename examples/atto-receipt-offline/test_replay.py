@@ -280,6 +280,44 @@ class DownloadedReceiptTest(unittest.TestCase):
                                      '--receipt-file cannot be combined', code=2)
         self.assertFalse(self.path.with_name('new.json').exists())
 
+    def run_record(self, edits=None, ordinal='1'):
+        milestone, = json.loads(self.receipt['content']['milestones'])
+        record = {'taskId': self.task, 'submissionId': milestone['submissionId'],
+                  'contentHash': milestone['submissionHash'], 'text': 'not part of this check'}
+        path = self.path.with_name('existing participant record.json')
+        path.write_text(json.dumps(record | (edits or {})), encoding='utf-8')
+        result = self.run_file('--public-task-signature', self.task, '--submission-record', ordinal, str(path))
+        self.assertNotIn(record['text'], result.stdout + result.stderr)
+        return result
+
+    def test_matches_submission_metadata_without_claiming_to_check_bytes_or_payment(self):
+        result = self.run_record()
+        self.assertEqual((result.returncode, result.stderr), (0, ''), result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data['milestoneOrdinal'], 1)
+        self.assertIs(data['submissionRecordMatched'], True)
+        self.assertIs(data['submissionBytesChecked'], False)
+        self.assertIs(data['nativePaymentChecked'], False)
+        self.assertIs(data['workQualityChecked'], False)
+
+    def test_wrong_submission_metadata_is_rejected(self):
+        for edits, detail in (
+                ({'taskId': 'a603eb38-df75-40c1-9821-b5f664bd5099'}, 'submission record task ID mismatch'),
+                ({'submissionId': '00000000-0000-4000-8000-000000000001'}, 'submission ID mismatch'),
+                ({'contentHash': '0' * 64}, 'submission content hash mismatch'),
+                ({'contentHash': None}, 'expected a lowercase submission content hash')):
+            with self.subTest(detail=detail):
+                self.assert_rejected(self.run_record(edits), detail)
+
+    def test_unknown_or_malformed_milestone_is_rejected(self):
+        self.assert_rejected(self.run_record(ordinal='2'), 'signed milestone at the requested ordinal')
+        self.assert_rejected(self.run_record(ordinal='01'), 'expected a positive milestone ordinal')
+
+    def test_unverified_receipt_cannot_match_a_submission(self):
+        receipt = self.receipt | {'signatureBase64': base64.b64encode(b'0' * 64).decode('ascii')}
+        self.path.write_text(json.dumps(receipt), encoding='utf-8')
+        self.assert_rejected(self.run_record(), 'Ed25519 verification failed')
+
 
 class CaptureEvidenceTest(unittest.TestCase):
     task = ExactIdOfflineTest.task

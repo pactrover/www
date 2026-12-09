@@ -171,9 +171,9 @@ def verify_task_signature(task_id, receipt, key):
     return content
 
 
-def require_task_id(task_id):
+def require_task_id(task_id, *, label='task'):
     need(re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',
-                      task_id), 'expected the canonical lowercase task UUID, not a URL or receipt ID')
+                      task_id), f'expected the canonical lowercase {label} UUID, not a URL or receipt ID')
 
 
 def verify_pinned_task_signature(task_id, receipt, key):
@@ -207,17 +207,50 @@ def public_task_signature(task_id, load=read):
     return signature_summary(load_signed_task_content(task_id, load)) | {'nativePaymentChecked': False}
 
 
-def downloaded_task_signature(task_id, path):
-    require_task_id(task_id)
+def read_local_object(path, label):
     with path.open('rb') as stream:
         raw = stream.read(MAX_JSON_BYTES + 1)
-    need(len(raw) <= MAX_JSON_BYTES, 'oversized receipt file')
-    receipt = parse(raw)
-    need(isinstance(receipt, dict), 'receipt file must contain one JSON object')
+    need(len(raw) <= MAX_JSON_BYTES, f'oversized {label} file')
+    obj = parse(raw)
+    need(isinstance(obj, dict), f'{label} file must contain one JSON object')
+    return obj
+
+
+def match_submission_record(content, ordinal, record):
+    need(content['outcome'] == 'ACCEPTED', 'submission comparison requires an accepted receipt')
+    need(re.fullmatch(r'[1-9][0-9]{0,8}', ordinal), 'expected a positive milestone ordinal')
+    milestones = parse(content['milestones'])
+    need(isinstance(milestones, list) and all(isinstance(m, dict) for m in milestones),
+         'expected an ordered signed milestones array')
+    matches = [m for m in milestones if type(m.get('ordinal')) is int and m['ordinal'] == int(ordinal)]
+    need(len(matches) == 1, 'expected exactly one signed milestone at the requested ordinal')
+    milestone, = matches
+    need(milestone.get('state') == 'PAID' and milestone.get('taskId') == content['taskId'],
+         'requested signed milestone is not paid for this task')
+    need(record.get('taskId') == content['taskId'], 'submission record task ID mismatch')
+    submission_id = record.get('submissionId')
+    need(isinstance(submission_id, str), 'missing submission record ID')
+    require_task_id(submission_id, label='submission')
+    need(submission_id == milestone.get('submissionId'), 'submission ID mismatch')
+    digest = record.get('contentHash')
+    need(isinstance(digest, str) and re.fullmatch(r'[0-9a-f]{64}', digest),
+         'expected a lowercase submission content hash')
+    need(digest == milestone.get('submissionHash'), 'submission content hash mismatch')
+    return {'milestoneOrdinal': milestone['ordinal'], 'submissionId': submission_id,
+            'submissionRecordMatched': True, 'submissionBytesChecked': False}
+
+
+def downloaded_task_signature(task_id, path, *, submission_record=None):
+    require_task_id(task_id)
+    receipt = read_local_object(path, 'receipt')
     need(receipt.get('keyVersion') == VERSION, 'unsupported Marketplace key version')
     key = {'version': VERSION, 'algorithm': 'Ed25519', 'publicKeyBase64': MARKETPLACE_KEY_BASE64}
     content = verify_pinned_task_signature(task_id, receipt, key)
-    return signature_summary(content) | {'nativePaymentChecked': False, 'evidenceMode': 'offline'}
+    result = signature_summary(content) | {'nativePaymentChecked': False, 'evidenceMode': 'offline'}
+    if submission_record is not None:
+        ordinal, record_path = submission_record
+        result.update(match_submission_record(content, ordinal, read_local_object(Path(record_path), 'submission record')))
+    return result
 
 
 def single_paid_atto_milestone(content):
@@ -461,9 +494,13 @@ def main():
                     help='replay stored responses without network access (not available for height scans)')
     ap.add_argument('--receipt-file', type=Path, metavar='RECEIPT_JSON',
                     help='verify one downloaded JSON receipt offline with --public-task-signature')
+    ap.add_argument('--submission-record', nargs=2, metavar=('ORDINAL', 'RECORD_JSON'),
+                    help='match a participant submission record to a signed milestone in --receipt-file')
     ap.add_argument('--save-evidence', type=Path, metavar='NEW_FILE',
                     help='save public responses after a successful live exact-ID signature, debit or credit check')
     args = ap.parse_args()
+    if args.submission_record is not None and args.receipt_file is None:
+        ap.error('--submission-record requires --receipt-file')
     if args.receipt_file is not None:
         if args.public_task_signature is None:
             ap.error('--receipt-file requires --public-task-signature')
@@ -489,7 +526,8 @@ def main():
             if args.public_task_atto_find_credit is not None:
                 result = public_atto_find_credit(*args.public_task_atto_find_credit)
             elif args.receipt_file is not None:
-                result = downloaded_task_signature(args.public_task_signature, args.receipt_file)
+                result = downloaded_task_signature(args.public_task_signature, args.receipt_file,
+                                                   submission_record=args.submission_record)
             elif args.public_task_signature is not None:
                 result = public_task_signature(args.public_task_signature, load)
             elif args.public_task_atto_debit is not None:

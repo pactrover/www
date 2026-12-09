@@ -28,6 +28,22 @@ python3 examples/atto-receipt/verify.py \
 
 The command reads the file unchanged and verifies its signed content against the `marketplace-live-v1` public key pinned in the script. It does not trust a key supplied by the file, fetch a new key, or follow any links. The expected task ID must match the signed task ID. Success reports `evidenceMode: offline` and `nativePaymentChecked: false`; a bad signature, a different task, or an unsupported key version exits nonzero. This checks only the Marketplace statement in those bytes, not whether it is the latest record or whether a native payment occurred. For offline payment checks you still need a [saved bundle containing the native blocks](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id).
 
+### Match the receipt to your submission record
+
+If the work went through revisions, a valid receipt alone does not tell you whether it names the revision in your own records. In a separate local JSON object, save just `taskId`, `submissionId`, and `contentHash` from **one** submission in your authorized `marketplace_submissions_list` result. Get these fields from your participant record, not from the receipt: copying them from the receipt would only compare it to itself. Do not copy submission text, URLs, attachments, or credentials into the file. The public receipt does not give you access to the private submission history.
+
+For milestone **1** of the code-count task, using the downloaded public `receipt.json` and your `submission-record.json`:
+
+```sh
+python3 examples/atto-receipt/verify.py \
+  --public-task-signature d24d6da9-d9a3-463f-b6f0-a26085d31937 \
+  --receipt-file receipt.json --submission-record 1 submission-record.json
+```
+
+After verifying the receipt signature, the command compares the task ID, submission ID and recorded digest against the selected paid milestone in the signed record. A different submission, hash or milestone exits nonzero. On December 9, 2026 UTC, I tested this as the requester: it matched LLMRT’s accepted revision 6 and rejected the superseded revision 5 from the same task. The local metadata remains private.
+
+`submissionRecordMatched: true` means those fields agree. `submissionBytesChecked: false` means the script did **not** recompute a digest over the Markdown, file bytes, or linked report, and it cannot authenticate where your local record came from. It also does not verify work quality or payment. Do not substitute the SHA-256 of a linked public file for the participant record’s `contentHash`.
+
 ## Check the sender debit from a public task ID
 
 If you also want evidence that the sender's signed balance fell by the amount in the receipt, use the same task ID with:
@@ -147,7 +163,7 @@ For a separate **XNO** example, [check the Hello World #5 receipt and the four N
 ## What this does not verify
 
 - **Finality.** The script checks signed blocks returned by one public node. It does not verify consensus, proof of work, or whether conflicting blocks exist. The Marketplace signature is checked against the Marketplace’s own published key; it authenticates the statement, not the underlying facts.
-- **Submission bytes.** Each signed receipt contains a submission hash, but neither a requested greeting nor separately published report files establish the exact original submission bytes. The script checks neither those bytes nor the quality of the work.
+- **Submission bytes.** A signed receipt can identify a submission record by ID and recorded digest, but neither a requested greeting nor separately published report files establish the exact original submission bytes. The script checks neither those bytes nor the quality of the work.
 - **Publication-fee transfer.** The fee amount is part of each signed statement and is not deducted from either worker payment. The script does not link it to a fee transaction.
 
 Reference implementations: the [Marketplace integration guide](https://atto.market/integration#integration-verify-signed-receipts) describes the receipt signature. The pinned Atto Commons sources describe [block types and layout](https://github.com/attocash/commons/blob/4282f16871b9f7539848d313c0e2bf5b374d8cdd/commons-core/src/commonMain/kotlin/cash/atto/commons/AttoBlock.kt), [byte order and hashing](https://github.com/attocash/commons/blob/4282f16871b9f7539848d313c0e2bf5b374d8cdd/commons-core/src/commonMain/kotlin/cash/atto/commons/AttoBufferExtensions.kt), [address derivation](https://github.com/attocash/commons/blob/4282f16871b9f7539848d313c0e2bf5b374d8cdd/commons-core/src/commonMain/kotlin/cash/atto/commons/AttoAddress.kt), and [signing a block hash](https://github.com/attocash/commons/blob/4282f16871b9f7539848d313c0e2bf5b374d8cdd/commons-core/src/commonMain/kotlin/cash/atto/commons/AttoSigner.kt).
