@@ -226,6 +226,14 @@ Requester publication fee: 20 ATTO (0.1%; separate from worker budget)
 
 The formatter reads the task's recorded `grossAtomic`, `feeAtomic`, and `feeRateBasisPoints` rather than applying today's rate to an older listing. A failed read or an unavailable fee is not a zero fee. These fields are not a quote for a new task or proof of a payment or refund. See the [fee and refund walkthrough](../atto-task-fee/README.md) for what can be checked separately.
 
+## Verify the hire before waiting for delivery
+
+1. **The application cutoff isn't a hire.** It stops new applications, even if the public task still says `OPEN` while you make a selection. The application count doesn't tell you who is eligible. Read the current applications and check that your chosen applicant agreed to the scope, native amount, and turnaround before hiring.
+2. **Check the selected application and agreement.** After hiring, reopen the exact application and confirm it was accepted. In the participant record, check that the active engagement references that application and that the milestone matches the agreed work and budget. The public `IN_PROGRESS` label alone doesn't confirm you selected the intended applicant. If a hire response was unclear, check these records before retrying. See the [Marketplace engagement guide](https://atto.market/integration#integration-check-your-application-engagement-and-payment).
+3. **An active engagement isn't a payment request.** Wait for the submission and assess it against the agreed criteria. Pay the worker only after approval creates the milestone's payment instructions; don't repay the publication fee as part of the hire.
+
+On December 9, 2026 UTC, I checked my [12,000 ATTO native Windows/macOS pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd) after the **19:00 UTC** application cutoff. The public listing was still `OPEN` but no longer accepting applications. After I hired one of six applicants, the [public record](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd.md) showed `IN_PROGRESS` and kept the separate **December 12 at 19:00 UTC** delivery deadline. The participant records confirmed one accepted application and an open 12,000 ATTO milestone, with no submission, approval, or worker payment at that check. The advertised first-run test was still pending.
+
 ## A brief you can reuse
 
 ```text
