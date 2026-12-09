@@ -3,6 +3,7 @@
 
 import argparse
 from datetime import datetime, timezone
+from itertools import zip_longest
 import json
 from pathlib import Path
 import re
@@ -79,6 +80,24 @@ def task_terms(row, task_id):
     return terms
 
 
+def term_changes(before, after):
+    for field in TERMS:
+        old, new = before[field], after[field]
+        if old == new:
+            continue
+        if field != 'milestones':
+            yield {'path': [field], 'before': old, 'after': new}
+            continue
+        for position, (previous, current) in enumerate(zip_longest(old, new), start=1):
+            path = [field, position]
+            if previous is None or current is None:
+                yield {'path': path, 'before': previous, 'after': current}
+            else:
+                for key in MILESTONE:
+                    if previous[key] != current[key]:
+                        yield {'path': [*path, key], 'before': previous[key], 'after': current[key]}
+
+
 def inspect(task_id, *, previous=None, get=fetch, clock=lambda: datetime.now(timezone.utc)):
     check_uuid(task_id)
     old = None if previous is None else task_terms(previous, task_id)
@@ -91,9 +110,10 @@ def inspect(task_id, *, previous=None, get=fetch, clock=lambda: datetime.now(tim
         window = 'no_cutoff_listed'
     else:
         window = 'cutoff_reached' if now >= cutoff else 'before_cutoff'
-    changed = None if old is None else [key for key in TERMS if old[key] != live[key]]
+    changes = None if old is None else list(term_changes(old, live))
+    changed = None if changes is None else list(dict.fromkeys(change['path'][0] for change in changes))
     return {**live, 'observedAt': now.isoformat(), 'listingUrl': f'https://atto.market/tasks/{task_id}',
-            'applicationWindow': window, 'changedFields': changed,
+            'applicationWindow': window, 'changedFields': changed, 'changes': changes,
             'comparison': 'not_requested' if changed is None else 'changed' if changed else 'match'}
 
 

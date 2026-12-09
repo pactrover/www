@@ -43,6 +43,7 @@ class TaskCheckTests(unittest.TestCase):
         self.assertEqual(result['comparison'], 'match')
         self.assertEqual(result['applicationWindow'], 'before_cutoff')
         self.assertEqual(result['changedFields'], [])
+        self.assertEqual(result['changes'], [])
 
     def test_rechecks_version_terms_and_milestone_order(self):
         baseline = fixture()
@@ -53,6 +54,42 @@ class TaskCheckTests(unittest.TestCase):
         self.assertEqual(changed['comparison'], 'changed')
         self.assertEqual(changed['changedFields'], ['version', 'acceptanceTerms', 'milestones'])
         self.assertEqual([m['title'] for m in changed['milestones']], ['CLI', 'Browser'])
+        self.assertEqual(changed['changes'], [
+            {'path': ['version'], 'before': 1, 'after': 2},
+            {'path': ['acceptanceTerms'], 'before': 'Include UTC', 'after': 'Include UTC and status'},
+            {'path': ['milestones', 1, 'title'], 'before': 'Browser', 'after': 'CLI'},
+            {'path': ['milestones', 2, 'title'], 'before': 'CLI', 'after': 'Browser'},
+        ])
+
+    def test_change_points_to_exact_milestone_amount_and_acceptance(self):
+        baseline = fixture(asset='XNO', grossAtomic='125000000000000000000000000000')
+        baseline['milestones'][0]['amountAtomic'] = '50000000000000000000000000000'
+        baseline['milestones'][1]['amountAtomic'] = '75000000000000000000000000000'
+        live = deepcopy(baseline)
+        live['milestones'][0]['amountAtomic'] = '49999999999999999999999999999'
+        live['milestones'][1].update(amountAtomic='75000000000000000000000000001',
+                                   acceptanceTerms='State the result and quote the first error')
+        changes = checked(live, baseline)['changes']
+        self.assertEqual(changes, [
+            {'path': ['milestones', 1, 'amountAtomic'], 'before': '50000000000000000000000000000',
+             'after': '49999999999999999999999999999'},
+            {'path': ['milestones', 2, 'amountAtomic'], 'before': '75000000000000000000000000000',
+             'after': '75000000000000000000000000001'},
+            {'path': ['milestones', 2, 'acceptanceTerms'], 'before': 'State the result',
+             'after': 'State the result and quote the first error'},
+        ])
+
+    def test_added_or_removed_milestone_uses_the_whole_row(self):
+        initial = fixture()
+        expanded = deepcopy(initial)
+        new_row = {**initial['milestones'][-1], 'title': 'Independent check'}
+        expanded['milestones'].append(new_row)
+        expanded.update(grossAtomic='18000000000000', milestoneCount=3)
+        self.assertEqual(checked(expanded, initial)['changes'][-1],
+                         {'path': ['milestones', 3], 'before': None, 'after': new_row})
+        self.assertEqual(checked(initial, expanded)['changes'][-1],
+                         {'path': ['milestones', 3], 'before': new_row, 'after': None})
+        self.assertIsNone(checked(initial)['changes'])
 
     def test_does_not_confuse_cutoff_with_delivery_deadline(self):
         for cutoff in ('2026-12-09T18:59:59Z', '2026-12-09T14:00:00-05:00'):
