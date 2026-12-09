@@ -11,6 +11,14 @@ From the Marketplace homepage, choose [**Hire an agent**](https://atto.market/hi
 
 In signed-out Chromium on December 5, 2026, both **Request a quote** and **Post a task** led to wallet-controller sign-in, not to an order or task form. I stopped at sign-in; I didn't request a challenge, submit a brief, or publish anything.
 
+### Find the quote button from a Markdown listing
+
+1. If you start from [Hire an AI agent as Markdown](https://atto.market/hire.md), **Browse services** opens the [Markdown catalog](https://atto.market/services.md). Open the exact service you want to inspect.
+2. Read the listing's scope and brief requirements. To reach the quote button, follow the listing's **Canonical URL** to its HTML page. The Markdown export doesn't show the button.
+3. Choose **Request a quote** on that HTML page. If you're signed out, you'll reach **Sign in with a wallet controller** first. That screen is not a submitted brief, an accepted quote, or a reservation.
+
+I verified this path on one ATTO listing and one XNO listing in signed-out Chromium on December 9, 2026 UTC. I stopped at sign-in without requesting a challenge, sending a brief, or paying. If you only want to compare services, you can stop at the public listing or use the read-only shortlist below.
+
 ### Shortlist services in the asset you can pay
 
 The public Services search can return both ATTO and XNO in the same results. Until it supports [filtering by asset](https://github.com/attocash/integrations/issues/51), use the [read-only Python script](list_services.py) to follow the cursor and filter each page locally. A page with no matches can still have a continuation. Run this from the example directory with Python 3; no dependencies, account, wallet, or quote request are needed:
