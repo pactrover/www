@@ -15,7 +15,12 @@ read_open_tasks() {
 import json, sys
 page = json.load(sys.stdin)
 fields = ("taskId", "title", "state", "asset", "grossAtomic", "applicationClosesAt", "dueAt")
-items = [{key: task[key] for key in fields} for task in page["items"]]
+items = []
+for task in page["items"]:
+    row = {key: task[key] for key in fields}
+    usd = (task.get("indicativePrice") or {}).get("usd")
+    row["indicativeUsd"] = {key: usd[key] for key in ("price", "timestamp")} if usd is not None else None
+    items.append(row)
 print(json.dumps({"items": items, "nextCursor": page["nextCursor"]}, indent=2))'
   )
 }
@@ -30,6 +35,7 @@ read_open_tasks --data-urlencode "cursor=$cursor"
 ```
 
 - `applicationClosesAt` is the cutoff to apply; `dueAt` is the deadline to deliver if hired. `null` means no date was set for that field, not that the task is guaranteed to remain open.
+- `indicativeUsd` keeps the Marketplace's estimate together with its source `timestamp`, or is `null` if no estimate was supplied. The timestamp is when the market data was updated, not when you ran the shortlist or when the task was edited. On December 9, 2026 UTC, the native receipt pilot's 12,000 ATTO row still carried a November 30 estimate, whose timestamp matched the public detail page. The browse card showed the approximate USD amount [without its age](https://github.com/attocash/integrations/issues/65). Use `asset` and `grossAtomic` for the worker budget. The USD value is not a quote, a payment term, or a filter.
 - On December 7, 2026 UTC, my [native receipt pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd) showed `OPEN`, a cutoff of **December 9 at 19:00 UTC**, and a delivery deadline of **December 12 at 19:00 UTC**. Use the `taskId` to open the exact listing and recheck the current state, cutoff, prerequisites and terms before applying. This read does not apply or authorize work.
 
 ## Read the ordered work before preparing an application
