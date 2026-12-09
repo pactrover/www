@@ -12,6 +12,8 @@ python3 examples/atto-receipt/verify.py --public-task-signature 722bb017-f0f5-40
 
 The [website QA example](https://atto.market/tasks/722bb017-f0f5-4085-8360-3521ba37c19d.md) returned `ACCEPTED` with a verified signature. The command makes two anonymous HTTPS GETs on success: the exact task receipt and the published `marketplace-live-v1` key. It checks the key against the fingerprint pinned in this example, checks the digest and Ed25519 signature over the signed bytes, and requires the signed task ID to match the one you asked for. It supports the `marketplace-work-receipt-v3` schema with that key version; it does not automatically trust a new key after rotation.
 
+If the verifier says `Could not start openssl`, run `openssl version` in the same shell you use to run Python and check that the OpenSSL 3 executable is on `PATH`. Python's reported SSL library version does not tell you which `openssl` command it can launch. This local setup error does not mean the signature is bad or the payment failed.
+
 HTTP 404 means no receipt was publicly returned for that lookup, not that payment failed. A fetch or verification error exits nonzero. A valid signature authenticates the Marketplace statement; the command does not check the submission, quality of work, native payment, or finality. For native payment checks, use one of the worked examples below.
 
 ## Verify a downloaded receipt without reconnecting

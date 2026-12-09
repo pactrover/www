@@ -156,6 +156,29 @@ class ExactIdOfflineTest(unittest.TestCase):
         self.assertEqual((data['taskId'], data['outcome']), (self.task, 'ACCEPTED'))
         self.assertIs(data['nativePaymentChecked'], False)
 
+    def test_openssl_start_failure_is_not_a_bad_signature(self):
+        modes = (('--public-task-signature', self.task),
+                 ('--public-task-atto-debit', self.task), ('--case', 'llmrt-node-count'))
+        for mode in modes:
+            for error in (FileNotFoundError('private launcher detail'),
+                          PermissionError('private launcher detail')):
+                with self.subTest(mode=mode[0], failure=type(error).__name__):
+                    stdout, stderr = StringIO(), StringIO()
+                    argv = [str(VERIFY), *mode, '--evidence-file', str(BUNDLE)]
+                    with patch.object(sys, 'argv', argv), \
+                         patch('subprocess.run', side_effect=error) as launch, \
+                         patch('urllib.request.OpenerDirector.open',
+                               side_effect=AssertionError('offline check used network')), \
+                         redirect_stdout(stdout), redirect_stderr(stderr), \
+                         self.assertRaises(SystemExit) as result:
+                        runpy.run_path(str(VERIFY), run_name='__main__')
+                    launch.assert_called_once()
+                    self.assertEqual(launch.call_args.args[0][:2], ['openssl', 'pkeyutl'])
+                    self.assertEqual(result.exception.code, 1)
+                    self.assertEqual(stdout.getvalue(), '')
+                    self.assertEqual(stderr.getvalue(), 'Task receipt not verified: Could not start openssl. '
+                                     'Run openssl version in the same shell and check that OpenSSL 3 is on PATH.\n')
+
     def test_debit_offline(self):
         data = self.proof('--public-task-atto-debit', self.task)
         self.assertEqual(data['senderDebitAtomic'], '25000000000000')
