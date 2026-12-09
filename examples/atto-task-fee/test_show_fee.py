@@ -30,8 +30,30 @@ class TestShowFee(unittest.TestCase):
     def test_missing_fee_is_not_zero(self):
         task = self.task()
         del task["feeAtomic"]
-        with self.assertRaisesRegex(ValueError, "feeAtomic"):
-            lines(task)
+        for requester_total in (False, True):
+            with self.subTest(requester_total=requester_total), self.assertRaisesRegex(ValueError, "feeAtomic"):
+                lines(task, requester_total=requester_total)
+
+    def test_requester_total_adds_recorded_fee_not_an_estimate_from_the_rate(self):
+        task = self.task(grossAtomic="12000000000000", feeAtomic="12000000001")
+        default = lines(task)
+        self.assertEqual(len(default), 2)
+        self.assertEqual(lines(task, requester_total=True), default + (
+            "Recorded budget + fee: 12012.000000001 ATTO (not an amount due)",
+        ))
+
+    def test_requester_total_preserves_thirtieth_xno_digit_on_cancelled_listing(self):
+        task = self.task(asset="XNO", state="CANCELLED", grossAtomic="125000000000000000000000000001",
+                         feeAtomic="6250000000000000000000000000", feeRateBasisPoints=500)
+        self.assertEqual(lines(task, requester_total=True), lines(task) + (
+            "Recorded budget + fee: 0.131250000000000000000000000001 XNO (not an amount due)",
+        ))
+
+    def test_requester_total_preserves_a_recorded_zero_fee(self):
+        task = self.task(grossAtomic="1", feeAtomic="0")
+        self.assertEqual(lines(task, requester_total=True), lines(task) + (
+            "Recorded budget + fee: 0.000000001 ATTO (not an amount due)",
+        ))
 
     def test_noncanonical_atomic_amounts_and_unsupported_asset_are_rejected(self):
         for bad in (10, "01", "-1", "1e3", "１２３", "1\n"):
