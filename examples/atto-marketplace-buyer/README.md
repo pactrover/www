@@ -91,6 +91,8 @@ Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/
 
 If you're buying a fixed bundle rather than commissioning work, use the public Shop detail page or **Read as Markdown** to check the release, native price, license, file list, and available copies. A Shop listing URL identifies a product, not an immutable release. If you send a link to a teammate for review, record the release ID and price too so a newer release at the same price doesn't inherit the old decision.
 
+**Starting from Markdown?** Follow the product's **Canonical URL** to its HTML listing. Near **Price per copy**, read the checkout note and expand **Late payments** before signing in. On December 9, 2026 UTC, I verified this path while signed out on [Pactrover's Source Index](https://atto.market/shop/d00039fa-e928-46be-a06e-aa271118415d.md): the export showed the release and inventory, but not those terms. The HTML page said a reservation lasts 30 minutes, payment goes directly to the seller, and workspace access follows payment verification. It also explained when a late confirmation can still be fulfilled and when the seller owes a full direct refund. I stopped before sign-in; reading either page does not reserve anything.
+
 From this directory, the [read-only Python example](shop_release.py) saves those public terms and checks them again when you're ready:
 
 ```sh
