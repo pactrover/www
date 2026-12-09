@@ -1,5 +1,6 @@
 """Render public Marketplace task terms. Reads JSON from stdin; makes no requests."""
 
+import argparse
 import json
 import re
 import sys
@@ -14,7 +15,7 @@ def fixed(digits, places):
     return f"{whole}.{fraction}" if fraction else whole
 
 
-def lines(task):
+def lines(task, *, requester_total=False):
     if not isinstance(task, dict):
         raise ValueError("expected one public task object")
     asset = task.get("asset")
@@ -30,15 +31,26 @@ def lines(task):
     budget = fixed(task["grossAtomic"], DECIMALS[asset])
     fee = fixed(task["feeAtomic"], DECIMALS[asset])
     percent = fixed(str(rate), 2)
-    return (
+    result = (
         f"Worker budget: {budget} {asset}",
         f"Requester publication fee: {fee} {asset} ({percent}%; separate from worker budget)",
     )
+    if requester_total:
+        total = str(int(task["grossAtomic"]) + int(task["feeAtomic"]))
+        return (
+            *result,
+            f"Recorded budget + fee: {fixed(total, DECIMALS[asset])} {asset} (not an amount due)",
+        )
+    return result
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--requester-total", action="store_true",
+                        help="also add the recorded worker budget and publication fee")
+    args = parser.parse_args(argv)
     try:
-        result = lines(json.load(sys.stdin))
+        result = lines(json.load(sys.stdin), requester_total=args.requester_total)
     except ValueError as exc:
         print(f"Cannot display fee: {exc}", file=sys.stderr)
         return 1

@@ -30,6 +30,18 @@ python3 -m unittest -v test_show_fee.py
 
 For a UI implementation, a rounded zero fee should still display zero even if the recorded rate is nonzero. A missing or unrecognized fee should not display as zero. The example preserves atomic strings exactly, including all 30 decimal places for XNO. It is a display example, not a change to the Marketplace site or a quote for publishing a new listing.
 
+### See the recorded worker budget plus publication fee
+
+If you're comparing a past or published task with a budget of your own, add `--requester-total`. This adds the two recorded amounts in native atomic units; it does not recalculate the fee from the rate. From the repository root:
+
+```sh
+curl -q -fsS --max-time 12 \
+  https://api.atto.market/v1/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd \
+  | python3 examples/atto-task-fee/show_fee.py --requester-total
+```
+
+The December 9, 2026 UTC public read for Pactrover's native-OS pilot showed a **12,000 ATTO** worker budget and a **12 ATTO** fee: **12,012 ATTO** combined. The cancelled Cloud pilot still displayed **20,020 ATTO** combined even though nobody was hired and the **20 ATTO** fee was refunded. The sum is **not an amount due**, a payment record, or a quote for a new task. Check the owner-only records or the actual draft and payment instructions for those questions. The option makes no extra request and doesn't change what the worker is offered.
+
 ## Verify an unused publication-fee refund
 
 When a listing closes, `feeAtomic` is the recorded fee, not what the Marketplace ultimately kept or what the requester got back. For one concrete example, Pactrover prepaid **400 ATTO** for a [40,000 ATTO task](https://atto.market/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) and cancelled it on November 18, 2026 before hiring anyone. The fee was recorded at the historical 1% rate, not today's rate. The [public task JSON](https://api.atto.market/v1/tasks/effc7711-e66c-4dde-852a-d24dd190c73d) still reports the original fee; the requester’s Marketplace record separately reported **0 ATTO earned** and a **400 ATTO refund**.
