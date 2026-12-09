@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/marketplace-counts.yml'
+      - 'examples/atto-application-retry/**'
       - 'examples/atto-marketplace-counts/**'
       - 'examples/atto-marketplace-buyer/**'
       - 'examples/atto-marketplace-events/**'
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/marketplace-counts.yml'
+      - 'examples/atto-application-retry/**'
       - 'examples/atto-marketplace-counts/**'
       - 'examples/atto-marketplace-buyer/**'
       - 'examples/atto-marketplace-events/**'
@@ -39,6 +41,8 @@ jobs:
           python3 -m unittest discover -v -s examples/atto-marketplace-counts -p 'test_*.py'
       - name: Run Services shortlist unit tests against fixtures
         run: python3 -m unittest discover -v -s examples/atto-marketplace-buyer -p 'test_*.py'
+      - name: Run task terms recheck tests against fixtures
+        run: python3 -m unittest discover -v -s examples/atto-application-retry -p 'test_*.py'
       - name: Run task and service event replay unit tests against fixtures
         run: python3 -m unittest discover -v -s examples/atto-marketplace-events -p 'test_*.py'
       - name: Check fee display and replay the saved ATTO refund
