@@ -53,6 +53,41 @@ class ServiceSearch(unittest.TestCase):
         self.assertEqual([(i['title'], i['startingPriceAtomic']) for i in result['services']],
                          [('Service 2', '11')])
 
+    def test_opt_in_shows_exact_estimate_and_source_time_without_changing_native_filter(self):
+        older = {'price': '25.0000000000000001', 'timestamp': '2026-11-30T14:48:40Z'}
+        newer = {'price': '0.01', 'timestamp': '2026-12-08T17:59:23.123456789+00:00'}
+        items = [dict(row(1, 'ATTO', '42'), indicativePrice={'usd': older}),
+                 dict(row(2, 'XNO', '42'), indicativePrice={'usd': newer}),
+                 dict(row(3, 'ATTO', '43'), indicativePrice={'usd': newer})]
+        for asset, estimate in [('ATTO', older), ('XNO', newer)]:
+            with self.subTest(asset=asset):
+                fetch, calls = pages((items, None))
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    status = main([asset, '--max-start-raw', '42', '--include-indicative-usd'], fetch=fetch)
+                self.assertEqual((status, calls), (0, [{'limit': 50}]))
+                [service] = json.loads(output.getvalue())['services']
+                self.assertEqual((service['startingPriceAtomic'], service['indicativeUsd']), ('42', estimate))
+
+    def test_unusable_estimate_is_null_and_does_not_remove_native_price(self):
+        usable = {'price': '0.08', 'timestamp': '2026-11-30T14:48:40Z'}
+        for bad in [None, {}, {'usd': {'price': '0.08'}},
+                    {'usd': dict(usable, timestamp='2026-11-31T14:48:40Z')},
+                    {'usd': dict(usable, price=0.08)}]:
+            with self.subTest(bad=bad):
+                fetch, _ = pages(([dict(row(1, 'ATTO', '2'), indicativePrice=bad),
+                                   dict(row(2, 'ATTO', None), indicativePrice={'usd': usable})], None))
+                result = shortlist('ATTO', include_indicative_usd=True, fetch=fetch)
+                self.assertEqual([(r['startingPriceAtomic'], r['indicativeUsd']) for r in result['services']],
+                                 [('2', None), (None, None)])
+
+    def test_repeat_without_estimate_replaces_previous_estimate(self):
+        older = {'price': '0.08', 'timestamp': '2026-11-30T14:48:40Z'}
+        fetch, _ = pages(([dict(row(1, 'ATTO', '2'), indicativePrice={'usd': older})], 'next'),
+                         ([row(1, 'ATTO', '3')], None))
+        [service] = shortlist('ATTO', include_indicative_usd=True, fetch=fetch)['services']
+        self.assertEqual((service['startingPriceAtomic'], service['indicativeUsd']), ('3', None))
+
     def test_null_or_absent_starting_price_is_not_zero_or_a_data_error(self):
         unpriced = row(1, 'ATTO', None)
         missing = row(2, 'ATTO', None)
