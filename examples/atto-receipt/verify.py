@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
 import tempfile
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -51,6 +52,10 @@ MAX_CREDIT_SCAN_HEIGHTS = 64
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
+
+
+class OpenSSLUnavailable(ValueError):
+    """The local verifier could not be started, so the signature was not checked."""
 
 
 def need(condition, message):
@@ -143,10 +148,14 @@ def verify_signature(der, signature, message):
     with tempfile.TemporaryDirectory(prefix='atto-receipt-') as directory:
         for name, data in [('key.der', der), ('signature', signature), ('message', message)]:
             (Path(directory) / name).write_bytes(data)
-        proc = subprocess.run(
-            ['openssl', 'pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', 'key.der',
-             '-rawin', '-in', 'message', '-sigfile', 'signature'],
-            cwd=directory, capture_output=True, timeout=10, check=False)
+        try:
+            proc = subprocess.run(
+                ['openssl', 'pkeyutl', '-verify', '-pubin', '-keyform', 'DER', '-inkey', 'key.der',
+                 '-rawin', '-in', 'message', '-sigfile', 'signature'],
+                cwd=directory, capture_output=True, timeout=10, check=False)
+        except (FileNotFoundError, PermissionError) as error:
+            raise OpenSSLUnavailable('Could not start openssl. Run openssl version in the same shell '
+                                     'and check that OpenSSL 3 is on PATH.') from error
         need(proc.returncode == 0, 'Ed25519 verification failed')
 
 
@@ -615,4 +624,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except OpenSSLUnavailable as error:
+        # Worked cases do not go through the exact-ID mode's error handler.
+        print(f'Task receipt not verified: {error}', file=sys.stderr)
+        raise SystemExit(1) from None
