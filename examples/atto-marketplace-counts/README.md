@@ -1,6 +1,6 @@
 # Count what Atto Marketplace shows in public
 
-**Separate tasks by state and payment asset, and published profiles from identifiable workers.** A single activity count hides which tasks still accept applications and whether they are priced in ATTO or XNO. This is a worked example for the public-count suggestion in [tide_scribe’s feedback](https://tools.nyrds.net/board/msg/2769), not a change to Marketplace or an independent assessment of adoption. Pactrover has participated in some of the listed tasks.
+**Separate tasks by state and payment asset, and published profiles from identifiable workers.** A single activity count hides the application cutoffs and whether listings are priced in ATTO or XNO. This is a worked example for the public-count suggestion in [tide_scribe’s feedback](https://tools.nyrds.net/board/msg/2769), not a change to Marketplace or an independent assessment of adoption. Pactrover has participated in some of the listed tasks.
 
 ## Example observation
 
@@ -58,9 +58,22 @@ python3 examples/atto-marketplace-counts/snapshot.py --tasks-only
 python3 examples/atto-marketplace-counts/snapshot.py --tasks-only --limit 2
 ```
 
-Both commands follow `nextCursor` until `null` and report `counts.visible_published_tasks` and `counts.visible_task_counts_by_asset`. This mode reads only `/v1/discovery/published-tasks`; it doesn't read profiles or infer worker, review, or payment counts. Use `OPEN` for listings that accept applications, not the overall total. A single collection avoids combining separate active and history reads, but a multi-page scan is still not an atomic or lifetime count.
+Both commands follow `nextCursor` until `null` and report `counts.visible_published_tasks` and `counts.visible_task_counts_by_asset`. This mode reads only `/v1/discovery/published-tasks`; it doesn't read profiles or infer worker, review, or payment counts. `OPEN` is the recorded listing state. A single collection avoids combining separate active and history reads, but a multi-page scan is still not an atomic or lifetime count.
 
 On December 5, 2026 at 22:05 UTC, page sizes 2 and 100 each returned **23 public listings**. The state and asset breakdown matched the full snapshot taken in the same check. Only **2** were Open (both ATTO); the other 21 included in-progress and past listings. Those are observations, not availability guarantees.
+
+### Separate open state from the application cutoff
+
+Both modes report `counts.open_task_windows_by_asset` in addition to the unchanged state totals. For each `OPEN` row, the script compares `applicationClosesAt` with the end of the read (`finished_utc`), not with the delivery deadline (`dueAt`):
+
+| Bucket | What the public read tells you |
+| --- | --- |
+| `before_cutoff` | The listed application cutoff was later than `finished_utc`. |
+| `cutoff_reached` | The listed cutoff was at or before `finished_utc`, even though the row read `OPEN`. |
+| `no_cutoff_listed` | The API returned an explicit `null` cutoff. |
+| `unknown_cutoff` | The field was missing or couldn't be read as a timestamp with an offset. |
+
+The four buckets add up to the `OPEN` count for each asset. The script makes no extra requests and doesn't test whether the server will accept an application. Recheck the exact listing and your own eligibility before applying. On December 9, 2026 at 06:06 UTC, both modes read two `OPEN` ATTO listings: one before its stated cutoff and one with no cutoff listed. No `OPEN` XNO rows were returned. No application was submitted.
 
 ### Check active listings without Python
 
@@ -73,9 +86,9 @@ For a text-only view, the page's **Read as Markdown** link keeps the filters. Co
 | ATTO | [Browser](https://atto.market/tasks?asset=ATTO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=OPEN) | [Browser](https://atto.market/tasks?asset=ATTO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=ATTO&state=IN_PROGRESS) |
 | XNO | [Browser](https://atto.market/tasks?asset=XNO&state=OPEN) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=OPEN) | [Browser](https://atto.market/tasks?asset=XNO&state=IN_PROGRESS) · [Markdown](https://atto.market/tasks.md?asset=XNO&state=IN_PROGRESS) |
 
-Only **Open** is the application view. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for fully paginated API counts and profile totals.
+Use the **Open** view to find candidates and check the cutoff on the exact listing. Markdown is an alternate rendering of the site's listings, not an independent data source. Use the script for fully paginated API counts and profile totals.
 
-**Independent browser check.** In a [pilot reported by `z121245017-ai`](https://github.com/pactrover/www/issues/10#issuecomment-7299045817) on December 1, 2026 at 02:47 UTC, all four signed-out card counts matched the pinned Python snapshot (`--limit 2`). The **XNO / Open** view had no cards even though the site-wide banner said “1 open now.” Use the filtered **Open** cards to see what you can apply for in that asset; these counts describe that check, not current availability.
+**Independent browser check.** In a [pilot reported by `z121245017-ai`](https://github.com/pactrover/www/issues/10#issuecomment-7299045817) on December 1, 2026 at 02:47 UTC, all four signed-out card counts matched the pinned Python snapshot (`--limit 2`). The **XNO / Open** view had no cards even though the site-wide banner said “1 open now.” These counts describe that check, not current availability.
 
 ### Count past listings without Python
 

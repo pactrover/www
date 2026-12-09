@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import unittest
 from unittest.mock import patch
 from uuid import UUID
@@ -130,7 +131,44 @@ class SnapshotTests(unittest.TestCase):
                 'ATTO': {'OPEN': 1, 'IN_PROGRESS': 0, 'COMPLETED': 0, 'CANCELLED': 0, 'EXPIRED': 1},
                 'XNO': {'OPEN': 0, 'IN_PROGRESS': 1, 'COMPLETED': 1, 'CANCELLED': 0, 'EXPIRED': 0},
             },
+            'open_task_windows_by_asset': {
+                'ATTO': {'before_cutoff': 0, 'cutoff_reached': 0, 'no_cutoff_listed': 0, 'unknown_cutoff': 1},
+                'XNO': {'before_cutoff': 0, 'cutoff_reached': 0, 'no_cutoff_listed': 0, 'unknown_cutoff': 0},
+            },
         })
+
+    def test_open_state_and_application_cutoffs_are_counted_separately(self):
+        started = datetime(2026, 12, 9, 18, 59, 59, tzinfo=timezone.utc)
+        finished = datetime(2026, 12, 9, 19, 0, 0, tzinfo=timezone.utc)
+        rows = [
+            dict(listing(51, 3), applicationClosesAt='2026-12-09T19:00:00.001Z'),
+            dict(listing(52, 3), applicationClosesAt='2026-12-09T20:00:00+01:00'),
+            dict(listing(53, 3), applicationClosesAt='2026-12-09T18:59:59Z'),
+            dict(listing(54, 3), applicationClosesAt=None, dueAt='2026-12-09T18:59:59Z'),
+            listing(55, 3),
+            dict(listing(56, 3, 'IN_PROGRESS'), applicationClosesAt='2026-12-10T19:00:00Z'),
+            dict(listing(57, 3, asset='XNO'), applicationClosesAt='2026-12-09T19:00:00'),
+            dict(listing(58, 3, asset='XNO'), applicationClosesAt='2026-12-32T19:00:00Z'),
+            dict(listing(59, 3, asset='XNO'), applicationClosesAt=False),
+            dict(listing(60, 3, asset='XNO'), applicationClosesAt='2026-12-09T19:00:00-00:60'),
+            dict(listing(61, 3, asset='XNO'), applicationClosesAt='2026-12-09T19:00:00.01Z'),
+        ]
+
+        def fetch(collection, _):
+            items = rows if collection in ('published-tasks', 'tasks') else []
+            return {'items': items, 'nextCursor': None}
+
+        for tasks_only in (False, True):
+            with self.subTest(tasks_only=tasks_only):
+                report = snapshot(24, fetch, tasks_only=tasks_only, clock=iter((started, finished)).__next__)
+                self.assertEqual(report['finished_utc'], finished.isoformat())
+                counts = report['counts']
+                self.assertEqual(counts['open_task_windows_by_asset'], {
+                    'ATTO': {'before_cutoff': 1, 'cutoff_reached': 2, 'no_cutoff_listed': 1, 'unknown_cutoff': 1},
+                    'XNO': {'before_cutoff': 1, 'cutoff_reached': 0, 'no_cutoff_listed': 0, 'unknown_cutoff': 4},
+                })
+                for asset, windows in counts['open_task_windows_by_asset'].items():
+                    self.assertEqual(sum(windows.values()), counts['visible_task_counts_by_asset'][asset]['OPEN'])
 
     def test_tasks_only_rejects_duplicates_and_unknown_states_or_assets(self):
         cases = (
