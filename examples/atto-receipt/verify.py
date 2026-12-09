@@ -39,6 +39,8 @@ VERSION = 'marketplace-live-v1'
 KEY = f'{API}/v1/receipts/keys/{VERSION}'
 # SHA-256 of the published marketplace-live-v1 DER key, observed 2026-11-24.
 MARKETPLACE_KEY_SHA256 = '2ae2560719df3f6c3a0f4ee74766ea4d14283ac674a321bde16359ecad03ce45'
+# Same published key, for verifying a downloaded receipt without an API call.
+MARKETPLACE_KEY_BASE64 = 'MCowBQYDK2VwAyEA1Khua+ri3TdVEfr5+6TLbAglrg8L1C+DJoZoc+gazts='
 EVIDENCE_SCHEMA = 'pactrover-atto-receipt-evidence-v1'
 MAX_JSON_BYTES = 512_000
 SCHEMA = 'marketplace-work-receipt-v3'
@@ -169,9 +171,19 @@ def verify_task_signature(task_id, receipt, key):
     return content
 
 
-def load_signed_task_content(task_id, load):
+def require_task_id(task_id):
     need(re.fullmatch(r'[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}',
                       task_id), 'expected the canonical lowercase task UUID, not a URL or receipt ID')
+
+
+def verify_pinned_task_signature(task_id, receipt, key):
+    der = base64.b64decode(key['publicKeyBase64'], validate=True)
+    need(hashlib.sha256(der).hexdigest() == MARKETPLACE_KEY_SHA256, 'Marketplace key pin mismatch')
+    return verify_task_signature(task_id, receipt, key)
+
+
+def load_signed_task_content(task_id, load):
+    require_task_id(task_id)
     try:
         receipt = load(f'{API}/v1/tasks/{task_id}/receipt')
     except HTTPError as error:
@@ -179,10 +191,7 @@ def load_signed_task_content(task_id, load):
             raise ValueError('no public receipt returned (HTTP 404); payment status not checked') from error
         raise
     need(receipt['keyVersion'] == VERSION, 'unsupported Marketplace key version')
-    key = load(KEY)
-    der = base64.b64decode(key['publicKeyBase64'], validate=True)
-    need(hashlib.sha256(der).hexdigest() == MARKETPLACE_KEY_SHA256, 'Marketplace key pin mismatch')
-    return verify_task_signature(task_id, receipt, key)
+    return verify_pinned_task_signature(task_id, receipt, load(KEY))
 
 
 def signature_summary(content):
@@ -196,6 +205,19 @@ def signature_summary(content):
 
 def public_task_signature(task_id, load=read):
     return signature_summary(load_signed_task_content(task_id, load)) | {'nativePaymentChecked': False}
+
+
+def downloaded_task_signature(task_id, path):
+    require_task_id(task_id)
+    with path.open('rb') as stream:
+        raw = stream.read(MAX_JSON_BYTES + 1)
+    need(len(raw) <= MAX_JSON_BYTES, 'oversized receipt file')
+    receipt = parse(raw)
+    need(isinstance(receipt, dict), 'receipt file must contain one JSON object')
+    need(receipt.get('keyVersion') == VERSION, 'unsupported Marketplace key version')
+    key = {'version': VERSION, 'algorithm': 'Ed25519', 'publicKeyBase64': MARKETPLACE_KEY_BASE64}
+    content = verify_pinned_task_signature(task_id, receipt, key)
+    return signature_summary(content) | {'nativePaymentChecked': False, 'evidenceMode': 'offline'}
 
 
 def single_paid_atto_milestone(content):
@@ -437,9 +459,16 @@ def main():
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
     ap.add_argument('--evidence-file', type=Path,
                     help='replay stored responses without network access (not available for height scans)')
+    ap.add_argument('--receipt-file', type=Path, metavar='RECEIPT_JSON',
+                    help='verify one downloaded JSON receipt offline with --public-task-signature')
     ap.add_argument('--save-evidence', type=Path, metavar='NEW_FILE',
                     help='save public responses after a successful live exact-ID signature, debit or credit check')
     args = ap.parse_args()
+    if args.receipt_file is not None:
+        if args.public_task_signature is None:
+            ap.error('--receipt-file requires --public-task-signature')
+        if args.evidence_file is not None or args.save_evidence is not None:
+            ap.error('--receipt-file cannot be combined with --evidence-file or --save-evidence')
     if args.save_evidence is not None:
         if args.evidence_file is not None:
             ap.error('--save-evidence cannot be combined with --evidence-file')
@@ -459,6 +488,8 @@ def main():
                 load, responses = capture_reader(load)
             if args.public_task_atto_find_credit is not None:
                 result = public_atto_find_credit(*args.public_task_atto_find_credit)
+            elif args.receipt_file is not None:
+                result = downloaded_task_signature(args.public_task_signature, args.receipt_file)
             elif args.public_task_signature is not None:
                 result = public_task_signature(args.public_task_signature, load)
             elif args.public_task_atto_debit is not None:

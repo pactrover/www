@@ -14,6 +14,20 @@ The [website QA example](https://atto.market/tasks/722bb017-f0f5-4085-8360-3521b
 
 HTTP 404 means no receipt was publicly returned for that lookup, not that payment failed. A fetch or verification error exits nonzero. A valid signature authenticates the Marketplace statement; the command does not check the submission, quality of work, native payment, or finality. For native payment checks, use one of the worked examples below.
 
+## Verify a downloaded receipt without reconnecting
+
+If someone sent you the JSON from **Download receipt JSON**, or you saved it in a browser before going offline, you can verify that file without fetching the receipt again. Get the expected **task UUID** from the original listing or your job record, not from the unverified JSON or the download filename. The filename normally contains the *receipt* ID, which is different.
+
+From this repository’s root with Python 3 and OpenSSL 3, try the [code-count task’s receipt download](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937#public-receipt) saved as `receipt.json`:
+
+```sh
+python3 examples/atto-receipt/verify.py \
+  --public-task-signature d24d6da9-d9a3-463f-b6f0-a26085d31937 \
+  --receipt-file receipt.json
+```
+
+The command reads the file unchanged and verifies its signed content against the `marketplace-live-v1` public key pinned in the script. It does not trust a key supplied by the file, fetch a new key, or follow any links. The expected task ID must match the signed task ID. Success reports `evidenceMode: offline` and `nativePaymentChecked: false`; a bad signature, a different task, or an unsupported key version exits nonzero. This checks only the Marketplace statement in those bytes, not whether it is the latest record or whether a native payment occurred. For offline payment checks you still need a [saved bundle containing the native blocks](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id).
+
 ## Check the sender debit from a public task ID
 
 If you also want evidence that the sender's signed balance fell by the amount in the receipt, use the same task ID with:
@@ -123,7 +137,7 @@ The verifier matches the receipt to the history row and checks the native [SEND]
 I commissioned this task. I checked the history search, receipt signature, and JSON download in signed-out Chromium on November 29, 2026, without installing anything or connecting a wallet:
 
 1. From the [public Tasks page](https://atto.market/tasks), choose **Past tasks**, search for `Count production node code`, and select [**View public receipt**](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937#public-receipt) on the 25,000 ATTO listing. Under **Settlement receipt**, select **Verify signature**. In my run it reported: “Signature verified. Marketplace signed this settlement record.” That result authenticates Marketplace’s statement; it does not check the native credit.
-2. Select **Download receipt JSON** and open the file as text, or open the [same receipt through the public API](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt). Search for `paidTransactionHash`. In this receipt, `content.milestones` is a JSON-encoded string: the field is searchable in the text, but a program must decode the string before indexing the milestone. The milestone’s `network` is `atto:live`, and its hash identifies the public node’s [SEND](https://node-public.live.application.atto.cash/transactions/D2AF8659C054C93A89421758276E1BEEE983C477D4AEC741084136D28FED641E). The SEND’s `block.amount` and the receipt’s `amountAtomic` are both `25000000000000` (25,000 ATTO).
+2. Select **Download receipt JSON** and open the file as text, or open the [same receipt through the public API](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt). You can also [verify the exact downloaded file offline](#verify-a-downloaded-receipt-without-reconnecting). Search for `paidTransactionHash`. In this receipt, `content.milestones` is a JSON-encoded string: the field is searchable in the text, but a program must decode the string before indexing the milestone. The milestone’s `network` is `atto:live`, and its hash identifies the public node’s [SEND](https://node-public.live.application.atto.cash/transactions/D2AF8659C054C93A89421758276E1BEEE983C477D4AEC741084136D28FED641E). The SEND’s `block.amount` and the receipt’s `amountAtomic` are both `25000000000000` (25,000 ATTO).
 3. Open the worker’s [OPEN block](https://node-public.live.application.atto.cash/transactions/E796AD1D540E4A438134CA48F4859074B2552DE7C8B08FF31013E9D60193FF00), whose hash is **not** in the receipt. Its `block.sendHash` matches the SEND hash apart from letter case, its `block.address` matches the SEND’s `block.receiverAddress`, and its starting `block.balance` equals the award. These are visual comparisons of public node data. The command above additionally recomputes the block hashes, verifies their signatures, and checks the sender’s balance change; neither path establishes consensus finality.
 
 One interface change would remove the JSON detour: link the milestone’s native SEND from the receipt panel, labeled **View on-chain send**. That link would help readers find the transfer without implying that the receipt button also verifies recipient credit.

@@ -218,6 +218,69 @@ class ExactIdOfflineTest(unittest.TestCase):
         self.assertIn('does not contain history streams', result.stderr)
 
 
+class DownloadedReceiptTest(unittest.TestCase):
+    task = ExactIdOfflineTest.task
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / 'downloaded receipt.json'
+        responses = json.loads(BUNDLE.read_bytes())['responses']
+        self.receipt = responses[f'https://api.atto.market/v1/tasks/{self.task}/receipt']
+        self.path.write_text(json.dumps(self.receipt), encoding='utf-8')
+
+    def run_file(self, *args):
+        return subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY),
+                               *args, '--receipt-file', str(self.path)],
+                              capture_output=True, text=True, timeout=30)
+
+    def assert_rejected(self, result, detail, code=1):
+        self.assertEqual((result.returncode, result.stdout), (code, ''))
+        self.assertIn(detail, result.stderr)
+
+    def test_authenticates_the_download_without_a_key_file_or_network(self):
+        original = self.path.read_bytes()
+        result = self.run_file('--public-task-signature', self.task)
+        self.assertEqual((result.returncode, result.stderr), (0, ''), result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual((data['evidenceMode'], data['taskId'], data['receiptId'], data['outcome']),
+                         ('offline', self.task, self.receipt['receiptId'], 'ACCEPTED'))
+        self.assertIs(data['nativePaymentChecked'], False)
+        self.assertIs(data['workQualityChecked'], False)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_valid_receipt_for_a_different_task_is_rejected(self):
+        self.assert_rejected(self.run_file('--public-task-signature', 'a603eb38-df75-40c1-9821-b5f664bd5099'),
+                             'receipt binding mismatch: taskId')
+
+    def test_altered_signature_and_unknown_key_are_rejected(self):
+        raw = base64.b64decode(self.receipt['signatureBase64'], validate=True)
+        wrong = base64.b64encode(bytes([raw[0] ^ 1]) + raw[1:]).decode('ascii')
+        for edits, detail in (({'signatureBase64': wrong}, 'Ed25519 verification failed'),
+                              ({'keyVersion': 'unknown'}, 'unsupported Marketplace key version')):
+            with self.subTest(detail=detail):
+                self.path.write_text(json.dumps(self.receipt | edits), encoding='utf-8')
+                self.assert_rejected(self.run_file('--public-task-signature', self.task), detail)
+
+    def test_malformed_and_oversized_downloads_are_rejected(self):
+        for raw, detail in ((b'[]', 'receipt file must contain one JSON object'),
+                            (b'{"a":1,"a":2}', 'duplicate JSON key'),
+                            (b' ' * 512_001, 'oversized receipt file')):
+            with self.subTest(detail=detail):
+                self.path.write_bytes(raw)
+                self.assert_rejected(self.run_file('--public-task-signature', self.task), detail)
+
+    def test_file_cannot_be_used_to_check_native_payment_or_capture_evidence(self):
+        self.assert_rejected(self.run_file('--public-task-atto-debit', self.task),
+                             '--receipt-file requires --public-task-signature', code=2)
+        for flag, path in (('--save-evidence', self.path.with_name('new.json')),
+                           ('--evidence-file', BUNDLE)):
+            with self.subTest(flag=flag):
+                self.assert_rejected(self.run_file('--public-task-signature', self.task, flag, str(path)),
+                                     '--receipt-file cannot be combined', code=2)
+        self.assertFalse(self.path.with_name('new.json').exists())
+
+
 class CaptureEvidenceTest(unittest.TestCase):
     task = ExactIdOfflineTest.task
     opening = ExactIdOfflineTest.opening
