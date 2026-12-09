@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 from datetime import datetime, timezone
 import json
+import re
 import sys
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -17,6 +18,9 @@ PUBLISHED = 'published-tasks'
 ASSETS = ('ATTO', 'XNO')
 ACTIVE = ('OPEN', 'IN_PROGRESS')
 TERMINAL = ('COMPLETED', 'CANCELLED', 'EXPIRED')
+WINDOWS = ('before_cutoff', 'cutoff_reached', 'no_cutoff_listed', 'unknown_cutoff')
+CUTOFF = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+                    r'(\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])')
 MAX_PAGES = 100
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 
@@ -179,20 +183,41 @@ def summarize(agents, active, history):
     }
 
 
-def snapshot(limit=24, fetch=get_page, *, tasks_only=False):
-    start = datetime.now(timezone.utc).isoformat(timespec='seconds')
+def open_task_windows(rows, as_of):
+    counts = {asset: dict.fromkeys(WINDOWS, 0) for asset in ASSETS}
+    for row in rows:
+        if row['state'] != 'OPEN':
+            continue
+        cutoff = row.get('applicationClosesAt')
+        window = 'unknown_cutoff'
+        if 'applicationClosesAt' in row and cutoff is None:
+            window = 'no_cutoff_listed'
+        elif isinstance(cutoff, str) and CUTOFF.fullmatch(cutoff):
+            fmt = '%Y-%m-%dT%H:%M:%S.%f%z' if '.' in cutoff else '%Y-%m-%dT%H:%M:%S%z'
+            try:
+                window = 'before_cutoff' if as_of < datetime.strptime(cutoff, fmt) else 'cutoff_reached'
+            except ValueError:
+                pass  # The state is known, but the date is not usable.
+        counts[row['asset']][window] += 1
+    return counts
+
+
+def snapshot(limit=24, fetch=get_page, *, tasks_only=False, clock=lambda: datetime.now(timezone.utc)):
+    start = clock().isoformat(timespec='seconds')
     collections = (PUBLISHED,) if tasks_only else COLLECTIONS
     results = {collection: pages(collection, limit, fetch) for collection in collections}
+    finished = clock()
     if tasks_only:
         counts = summarize_published(results[PUBLISHED][0])
         kind = 'anonymous_public_task_counts_not_settlement_verification'
     else:
         counts = summarize(*(results[collection][0] for collection in collections))
         kind = 'anonymous_public_discovery_snapshot_not_settlement_verification'
+    counts['open_task_windows_by_asset'] = open_task_windows(results[PUBLISHED if tasks_only else 'tasks'][0], finished)
     return {
         'kind': kind,
         'started_utc': start,
-        'finished_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'finished_utc': finished.isoformat(),
         'source': BASE,
         'page_size': limit,
         'pages_read': {collection: result[1] for collection, result in results.items()},
