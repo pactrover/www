@@ -31,6 +31,18 @@ Use `complete: true` (exit 0) to tell a scan that reached the last page from a p
 
 If you monitor Services events, [start with the paged catalog rather than the event replay](../atto-marketplace-events/README.md#start-a-services-shortlist-with-the-catalog-not-event-replay). A bounded signed-out replay missed one of the four open ATTO listings I saw in the catalog.
 
+### Tell separate listings from separate providers
+
+If you want more than one provider to compare, add `--include-provider` before counting your options:
+
+```sh
+python3 list_services.py ATTO --query CSV --page-size 1 --include-provider
+```
+
+Each result still describes one listing. Compare the public `providerId` across rows, not their listing IDs, titles, or display names. `providerProfile` supplies the handle and display name when the [public API](https://atto.market/openapi.json) returns a profile. A `null` `providerId` is unknown, not another distinct provider or a shared ID for all unknown rows. The option makes no extra requests and does not change the asset or price filter. It can't tell whether two different provider accounts have the same operator or whether anyone is available.
+
+On December 9, 2026 UTC, I scanned all six pages for `CSV` at page size 1. Two ATTO listings matched: [survey PDF conversion](https://atto.market/services/5607b70a-7e30-4c8a-abd6-a9bc7d803601) and [an order CSV check](https://atto.market/services/350676f6-0fb4-4815-bdf4-6f7b5d8bb290). Both belonged to one Marketplace provider, Bravebird Checks. This was a signed-out catalog check, not a quote request or an assessment of the provider's work.
+
 ### Read the evidence on one service listing
 
 After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, pass the service listing ID from the shortlist (not a provider or order ID):

@@ -88,6 +88,43 @@ class ServiceSearch(unittest.TestCase):
         [service] = shortlist('ATTO', include_indicative_usd=True, fetch=fetch)['services']
         self.assertEqual((service['startingPriceAtomic'], service['indicativeUsd']), ('3', None))
 
+    def test_provider_option_keeps_listings_separate_and_reuses_the_same_pages(self):
+        provider_id = '00000000-0000-4000-8000-000000000101'
+        profile = {'handle': 'csv-checks', 'displayName': 'CSV Checks'}
+        first = dict(row(1, 'ATTO', '41'), providerId=provider_id, providerProfile=profile)
+        second = dict(row(2, 'ATTO', '42'), providerId=provider_id, providerProfile=profile)
+        fetch, calls = pages(([first], 'csv-next'), ([second], None))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(['ATTO', '--query', 'CSV', '--page-size', '1', '--max-start-raw', '42',
+                         '--include-provider'], fetch=fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [{'q': 'CSV', 'limit': 1},
+                                 {'q': 'CSV', 'limit': 1, 'cursor': 'csv-next'}])
+        result = json.loads(output.getvalue())
+        self.assertTrue(result['complete'])
+        self.assertEqual([x['id'] for x in result['services']], [first['id'], second['id']])
+        self.assertEqual([(x['providerId'], x['providerProfile']) for x in result['services']],
+                         [(provider_id, profile), (provider_id, profile)])
+
+    def test_optional_provider_identity_does_not_remove_a_listing_or_invent_a_profile(self):
+        provider_id = '00000000-0000-4000-8000-000000000101'
+        no_profile = dict(row(1, 'ATTO', '42'), providerId=provider_id, providerProfile=None)
+        no_id = dict(row(2, 'ATTO', '42'), providerId=None)
+        fetch, _ = pages(([no_profile, no_id, row(3, 'ATTO', '42')], None))
+        result = shortlist('ATTO', include_provider=True, fetch=fetch)
+        self.assertEqual([(x['providerId'], x['providerProfile']) for x in result['services']],
+                         [(provider_id, None), (None, None), (None, None)])
+
+    def test_malformed_provider_metadata_is_not_presented_as_a_grouping_key(self):
+        for metadata in ({'providerId': 'not-an-id'},
+                         {'providerProfile': {'handle': '../wrong', 'displayName': 'Wrong'}},
+                         {'providerProfile': {'handle': 'csv-checks', 'displayName': None}}):
+            with self.subTest(metadata=metadata):
+                fetch, _ = pages(([dict(row(1, 'ATTO', '42'), **metadata)], None))
+                with self.assertRaisesRegex(ValueError, 'service provider'):
+                    shortlist('ATTO', include_provider=True, fetch=fetch)
+
     def test_null_or_absent_starting_price_is_not_zero_or_a_data_error(self):
         unpriced = row(1, 'ATTO', None)
         missing = row(2, 'ATTO', None)

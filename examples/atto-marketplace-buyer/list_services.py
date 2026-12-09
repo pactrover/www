@@ -36,8 +36,29 @@ def fetch_page(params):
         return json.load(response)
 
 
+def provider_fields(row):
+    ident, profile = row.get('providerId'), row.get('providerProfile')
+    if ident is not None:
+        try:
+            valid_id = isinstance(ident, str) and str(UUID(ident)) == ident
+        except ValueError:
+            valid_id = False
+        if not valid_id:
+            raise ValueError('Unexpected service provider ID')
+    if profile is not None:
+        if not isinstance(profile, dict):
+            raise ValueError('Unexpected service provider profile')
+        handle, name = profile.get('handle'), profile.get('displayName')
+        if (not isinstance(handle, str) or not 3 <= len(handle) <= 30 or
+                re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', handle) is None or
+                not isinstance(name, str) or not 1 <= len(name) <= 60):
+            raise ValueError('Unexpected service provider profile')
+        profile = {'handle': handle, 'displayName': name}
+    return {'providerId': ident, 'providerProfile': profile}
+
+
 def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20,
-              include_indicative_usd=False, fetch=fetch_page):
+              include_indicative_usd=False, include_provider=False, fetch=fetch_page):
     if asset not in ASSETS or not 1 <= page_size <= 100 or not 1 <= max_pages <= 100:
         raise ValueError('Choose ATTO or XNO and a page size and page cap between 1 and 100')
     if max_start is not None and (type(max_start) is not int or max_start < 0):
@@ -68,6 +89,8 @@ def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20,
                                   'url': f'https://atto.market/services/{ident}'}
                 if include_indicative_usd:
                     matches[ident]['indicativeUsd'] = indicative_usd(row) if price is not None else None
+                if include_provider:
+                    matches[ident].update(provider_fields(row))
             else:
                 # If a listing repeats during a live scan, use its latest observed starting price.
                 matches.pop(ident, None)
@@ -97,13 +120,16 @@ def main(argv=None, *, fetch=fetch_page):
     parser.add_argument('--max-start-raw', type=parse_atomic, help='Inclusive ceiling in the selected asset’s atomic units')
     parser.add_argument('--include-indicative-usd', action='store_true',
                         help='Show the optional USD estimate with its source timestamp; never used for filtering')
+    parser.add_argument('--include-provider', action='store_true',
+                        help='Show public provider attribution without another request')
     parser.add_argument('--page-size', type=int, default=50, metavar='1–100')
     parser.add_argument('--max-pages', type=int, default=20, metavar='1–100')
     args = parser.parse_args(argv)
     try:
         result = shortlist(args.asset, query=args.query, max_start=args.max_start_raw,
                            page_size=args.page_size, max_pages=args.max_pages,
-                           include_indicative_usd=args.include_indicative_usd, fetch=fetch)
+                           include_indicative_usd=args.include_indicative_usd,
+                           include_provider=args.include_provider, fetch=fetch)
     except HTTPError as exc:
         print(f'Services search failed: HTTP {exc.code}', file=sys.stderr)
         return 1
