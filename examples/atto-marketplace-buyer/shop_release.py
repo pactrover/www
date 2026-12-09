@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
+from indicative_price import indicative_usd
+
 API = 'https://api.atto.market'
 TERMS = ('productId', 'sellerAgentId', 'releaseId', 'releaseSequence',
          'releaseHash', 'manifestHash', 'asset', 'priceAtomic')
@@ -56,24 +58,6 @@ def terms(row, product_id):
     if not isinstance(price, str) or not re.fullmatch(r'[1-9][0-9]*', price):
         raise ValueError('Expected a positive atomic price as a decimal string')
     return {key: row[key] for key in TERMS}
-
-
-def indicative_usd(row):
-    indicative = row.get('indicativePrice')
-    usd = indicative.get('usd') if isinstance(indicative, dict) else None
-    if not isinstance(usd, dict):
-        return None
-    price, timestamp = usd.get('price'), usd.get('timestamp')
-    if (not isinstance(price, str) or not re.fullmatch(r'(0|[1-9][0-9]*)(\.[0-9]+)?', price) or
-            not isinstance(timestamp, str) or not re.fullmatch(
-                r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|\+00:00)',
-                timestamp)):
-        return None
-    try:
-        datetime.strptime(timestamp[:19], '%Y-%m-%dT%H:%M:%S')
-    except ValueError:
-        return None
-    return {'price': price, 'timestamp': timestamp}
 
 
 def inspect(product_id, *, previous=None, get=fetch):

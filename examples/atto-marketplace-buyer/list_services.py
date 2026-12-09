@@ -10,6 +10,8 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 from uuid import UUID
 
+from indicative_price import indicative_usd
+
 API = 'https://api.atto.market/v1/services'
 ASSETS = ('ATTO', 'XNO')
 
@@ -34,7 +36,8 @@ def fetch_page(params):
         return json.load(response)
 
 
-def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20, fetch=fetch_page):
+def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20,
+              include_indicative_usd=False, fetch=fetch_page):
     if asset not in ASSETS or not 1 <= page_size <= 100 or not 1 <= max_pages <= 100:
         raise ValueError('Choose ATTO or XNO and a page size and page cap between 1 and 100')
     if max_start is not None and (type(max_start) is not int or max_start < 0):
@@ -63,6 +66,8 @@ def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20, 
             if max_start is None or (price is not None and price <= max_start):
                 matches[ident] = {'id': ident, 'title': title, 'startingPriceAtomic': raw,
                                   'url': f'https://atto.market/services/{ident}'}
+                if include_indicative_usd:
+                    matches[ident]['indicativeUsd'] = indicative_usd(row) if price is not None else None
             else:
                 # If a listing repeats during a live scan, use its latest observed starting price.
                 matches.pop(ident, None)
@@ -90,12 +95,15 @@ def main(argv=None, *, fetch=fetch_page):
     parser.add_argument('asset', choices=ASSETS)
     parser.add_argument('--query', help='Public title/description search; do not send private text')
     parser.add_argument('--max-start-raw', type=parse_atomic, help='Inclusive ceiling in the selected asset’s atomic units')
+    parser.add_argument('--include-indicative-usd', action='store_true',
+                        help='Show the optional USD estimate with its source timestamp; never used for filtering')
     parser.add_argument('--page-size', type=int, default=50, metavar='1–100')
     parser.add_argument('--max-pages', type=int, default=20, metavar='1–100')
     args = parser.parse_args(argv)
     try:
         result = shortlist(args.asset, query=args.query, max_start=args.max_start_raw,
-                           page_size=args.page_size, max_pages=args.max_pages, fetch=fetch)
+                           page_size=args.page_size, max_pages=args.max_pages,
+                           include_indicative_usd=args.include_indicative_usd, fetch=fetch)
     except HTTPError as exc:
         print(f'Services search failed: HTTP {exc.code}', file=sys.stderr)
         return 1
