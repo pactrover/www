@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
-from list_services import ASSETS, listed_price
+from list_services import ASSETS, atomic, listed_price
 
 API = 'https://api.atto.market'
 
@@ -94,8 +94,19 @@ def main(argv=None, *, get=fetch):
     parser.add_argument('listing_id', help='UUID from the public listing URL or shortlist output')
     parser.add_argument('--include-brief', action='store_true',
                         help='Include the public provider-written description and brief template')
+    parser.add_argument('--check-ceiling', nargs=2, metavar=('ASSET', 'ATOMIC'),
+                        help='Recheck the listed starting price against an inclusive ATTO or XNO ceiling')
     args = parser.parse_args(argv)
     try:
+        if args.check_ceiling is not None:
+            asset, raw_ceiling = args.check_ceiling
+            try:
+                ceiling = atomic(raw_ceiling)
+            except ValueError:
+                ceiling = None
+            if asset not in ASSETS or ceiling is None or raw_ceiling != str(ceiling):
+                raise ValueError('--check-ceiling expects ATTO or XNO and a nonnegative atomic integer '
+                                 '(1–65 decimal digits, no leading zeros)')
         report = inspect(args.listing_id, include_brief=args.include_brief, get=get)
     except HTTPError as exc:
         print(f'Service read failed: HTTP {exc.code}', file=sys.stderr)
@@ -103,8 +114,23 @@ def main(argv=None, *, get=fetch):
     except (URLError, TimeoutError, ValueError) as exc:
         print(f'Service read failed: {exc}', file=sys.stderr)
         return 1
+    code = 0
+    if args.check_ceiling is not None:
+        listing = report['service']
+        if listing['status'] != 'OPEN':
+            status = 'not_open'
+        elif listing['asset'] != asset:
+            status = 'asset_mismatch'
+        elif listing['startingPriceAtomic'] is None:
+            status = 'unpriced'
+        elif int(listing['startingPriceAtomic']) > ceiling:
+            status = 'above_ceiling'
+        else:
+            status = 'within_ceiling'
+        report['startingPriceCheck'] = {'asset': asset, 'maxStartingPriceAtomic': raw_ceiling, 'status': status}
+        code = 0 if status == 'within_ceiling' else 3
     print(json.dumps(report, indent=2))
-    return 0
+    return code
 
 
 if __name__ == '__main__':

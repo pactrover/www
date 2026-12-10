@@ -67,6 +67,43 @@ class ServiceEvidenceTests(unittest.TestCase):
         self.assertNotIn('briefTemplate', result['service'])
         self.assertNotIn('description', result['service'])
 
+    def test_ceiling_requires_open_same_asset_and_price_at_or_below_exact_limit(self):
+        edge = '50000000000000000000000000000'
+        cases = (
+            ('XNO', edge, detail(asset='XNO', startingPriceAtomic=edge), 'within_ceiling', 0),
+            ('XNO', edge, detail(asset='XNO', startingPriceAtomic=str(int(edge) + 1)), 'above_ceiling', 3),
+            ('XNO', edge, detail(startingPriceAtomic='1'), 'asset_mismatch', 3),
+            ('ATTO', '42', detail(startingPriceAtomic='41'), 'within_ceiling', 0),
+            ('ATTO', '42', detail(startingPriceAtomic=None), 'unpriced', 3),
+            ('ATTO', '42', detail(), 'unpriced', 3),
+            ('ATTO', '42', detail(status='CLOSED', startingPriceAtomic='1'), 'not_open', 3),
+        )
+        for asset, ceiling, row, expected, code in cases:
+            with self.subTest(asset=asset, ceiling=ceiling, row=row):
+                calls, out, err = [], io.StringIO(), io.StringIO()
+
+                def get(url):
+                    calls.append(url)
+                    return row
+
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    result = service.main([LISTING, '--check-ceiling', asset, ceiling], get=get)
+                self.assertEqual((result, err.getvalue()), (code, ''))
+                self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
+                self.assertEqual(json.loads(out.getvalue())['startingPriceCheck'], {
+                    'asset': asset, 'maxStartingPriceAtomic': ceiling, 'status': expected,
+                })
+
+    def test_invalid_ceiling_stops_before_request(self):
+        for asset, ceiling in (('USD', '1'), ('ATTO', '01'), ('ATTO', '1.0'), ('XNO', '9' * 66)):
+            with self.subTest(asset=asset, ceiling=ceiling):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = service.main([LISTING, '--check-ceiling', asset, ceiling],
+                                        get=lambda _: self.fail('Should not make a request'))
+                self.assertEqual((code, out.getvalue()), (1, ''))
+                self.assertIn('--check-ceiling', err.getvalue())
+
     def test_include_brief_preserves_publisher_text_and_uses_one_read(self):
         description = 'One order only. Résumé required.'
         template = 'Public URL:\n  Example: https://example.com/data\n'
@@ -83,6 +120,7 @@ class ServiceEvidenceTests(unittest.TestCase):
         report = json.loads(out.getvalue())
         self.assertEqual(report['service']['description'], description)
         self.assertEqual(report['service']['briefTemplate'], template)
+        self.assertNotIn('startingPriceCheck', report)
         self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
         default = service.inspect(LISTING, get=lambda _: row)
         self.assertNotIn('description', default['service'])
@@ -123,11 +161,13 @@ class ServiceEvidenceTests(unittest.TestCase):
         def missing(url):
             raise HTTPError(url, 404, 'Not Found', Message(), None)
 
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            self.assertEqual(service.main([LISTING], get=missing), 1)
-        self.assertEqual(out.getvalue(), '')
-        self.assertIn('HTTP 404', err.getvalue())
+        for flags in ([], ['--check-ceiling', 'ATTO', '42']):
+            with self.subTest(flags=flags):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(service.main([LISTING, *flags], get=missing), 1)
+                self.assertEqual(out.getvalue(), '')
+                self.assertIn('HTTP 404', err.getvalue())
 
 
 if __name__ == '__main__':
