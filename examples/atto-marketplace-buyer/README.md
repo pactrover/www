@@ -36,7 +36,7 @@ python3 list_services.py ATTO --query CSV --max-start-raw 30000000000000
 python3 -m unittest -v test_list_services
 ```
 
-`--query` is optional and is sent to the public API; don't include private text. `--max-start-raw` compares the listed **From** price in the chosen asset's atomic units, inclusively (the second example uses 30,000 ATTO). It does not convert currencies, obtain a quote, or establish that your wallet can pay. Treat the results as leads to inspect, not commitments or a guaranteed price.
+`--query` is optional. The [public API](https://atto.market/openapi.json) matches the service title or description without regard to case. The script checks the 120-Unicode-code-point limit and control-character rule after trimming outer whitespace for validation. An invalid query exits 1 before making a request; a valid query is sent unchanged, so don't include private text. `--max-start-raw` compares the listed **From** price in the chosen asset's atomic units, inclusively (the second example uses 30,000 ATTO). It does not convert currencies, obtain a quote, or establish that your wallet can pay. Treat the results as leads to inspect, not commitments or a guaranteed price.
 
 A service without a listed **From** price appears as `startingPriceAtomic: null` when you browse without a ceiling. It is omitted when you set a ceiling because its affordability is unknown, not because it costs zero or exceeds your budget.
 
