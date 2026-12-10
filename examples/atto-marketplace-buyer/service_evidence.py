@@ -35,12 +35,15 @@ def timing(row):
         raise ValueError('Expected a provider timing object')
     samples = count(row.get('sampleCount'))
     completed = count(row.get('completedCount'))
+    pending = count(row.get('pendingCount'))
+    closed = count(row.get('closedCount'))
     average = row.get('averageSeconds')
     if ('averageSeconds' not in row or samples > completed or
             (samples == 0 and average is not None) or
             (samples > 0 and (type(average) is not int or average < 0))):
         raise ValueError('Inconsistent provider timing')
-    return {'averageSeconds': average, 'sampleCount': samples, 'completedCount': completed}
+    return {'averageSeconds': average, 'sampleCount': samples, 'completedCount': completed,
+            'pendingCount': pending, 'closedCount': closed}
 
 
 def inspect(listing_id, *, include_brief=False, get=fetch):

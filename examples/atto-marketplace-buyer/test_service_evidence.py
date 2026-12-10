@@ -15,6 +15,11 @@ def detail(**fields):
     return {'id': LISTING, 'status': 'OPEN', 'asset': 'ATTO', **fields}
 
 
+def timing_row(**fields):
+    return {'averageSeconds': None, 'sampleCount': 0, 'completedCount': 0,
+            'pendingCount': 0, 'closedCount': 0, **fields}
+
+
 class ServiceEvidenceTests(unittest.TestCase):
     def test_exact_native_starting_price(self):
         for asset, price in (('ATTO', '2000000000000'), ('XNO', '50000000000000000000000000000')):
@@ -47,8 +52,8 @@ class ServiceEvidenceTests(unittest.TestCase):
         def get(url):
             self.assertEqual(url, f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true')
             return detail(completedOrderCount=1, rating={'score': 1, 'reviewCount': 1}, responsiveness={
-                'serviceProvider': {'quote': {'averageSeconds': None, 'sampleCount': 0, 'completedCount': 1},
-                                    'deliver': {'averageSeconds': 99, 'sampleCount': 1, 'completedCount': 2}}})
+                'serviceProvider': {'quote': timing_row(completedCount=1),
+                                    'deliver': timing_row(averageSeconds=99, sampleCount=1, completedCount=2)}})
 
         result = service.inspect(LISTING, get=get)
         self.assertEqual(result['service']['completedOrderCount'], 1)
@@ -57,6 +62,14 @@ class ServiceEvidenceTests(unittest.TestCase):
         self.assertEqual(result['providerTiming']['quote']['completedCount'], 1)
         self.assertEqual(result['providerTiming']['deliver']['completedCount'], 2)
         self.assertEqual(result['publicReviewsUrl'], f'{service.API}/v1/discovery/reviews/SERVICE/{LISTING}?limit=5')
+
+    def test_pending_and_closed_are_visible_without_a_timed_sample(self):
+        provider = {'quote': timing_row(pendingCount=1), 'deliver': timing_row(closedCount=2)}
+        row = detail(responsiveness={'serviceProvider': provider})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(service.main([LISTING], get=lambda _: row), 0)
+        self.assertEqual(json.loads(out.getvalue())['providerTiming'], provider)
 
     def test_missing_fields_are_not_zero(self):
         result = service.inspect(LISTING, get=lambda _: detail(status='CLOSED'))
@@ -155,7 +168,17 @@ class ServiceEvidenceTests(unittest.TestCase):
     def test_inconsistent_timing_rejected(self):
         for average, samples, completed in ((0, 0, 1), (None, 1, 1), (2, 2, 1), (True, 1, 1)):
             with self.subTest(average=average, samples=samples, completed=completed), self.assertRaises(ValueError):
-                service.timing({'averageSeconds': average, 'sampleCount': samples, 'completedCount': completed})
+                service.timing(timing_row(averageSeconds=average, sampleCount=samples, completedCount=completed))
+
+    def test_missing_and_invalid_outcome_counts_are_not_replaced_with_zero(self):
+        for field in ('pendingCount', 'closedCount'):
+            for value in (None, True, -1, '0', 0.0):
+                with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                    service.timing(timing_row(**{field: value}))
+            with self.subTest(missing=field), self.assertRaises(ValueError):
+                incomplete = timing_row()
+                del incomplete[field]
+                service.timing(incomplete)
 
     def test_http_failure_is_not_an_empty_report(self):
         def missing(url):
