@@ -88,7 +88,11 @@ def main(argv=None, *, get=fetch):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--save', type=Path, help='Save the validated snapshot to a new JSON file; never overwrite')
     mode.add_argument('--against', type=Path, help='Previously saved JSON output for the same product')
+    parser.add_argument('--require-available', action='store_true',
+                        help='With --against, also require at least one reported available copy for exit 0')
     args = parser.parse_args(argv)
+    if args.require_available and args.against is None:
+        parser.error('--require-available needs --against')
     try:
         previous = None
         if args.against is not None:
@@ -97,6 +101,10 @@ def main(argv=None, *, get=fetch):
             if not isinstance(previous, dict):
                 raise ValueError('Expected a saved Shop snapshot object')
         report = inspect(args.product_id, previous=previous, get=get)
+        if args.require_available:
+            inventory = report['inventory']
+            report['availabilityCheck'] = ('unknown' if inventory is None else
+                                           'available' if inventory['available'] > 0 else 'none_available')
         output = json.dumps(report, indent=2) + '\n'
         if args.save is not None:
             try:
@@ -113,7 +121,10 @@ def main(argv=None, *, get=fetch):
         return 1
     if args.save is None:
         sys.stdout.write(output)
-    return 3 if report['comparison'] == 'changed' else 0
+    if report['comparison'] == 'changed' or (
+            args.require_available and report['availabilityCheck'] != 'available'):
+        return 3
+    return 0
 
 
 if __name__ == '__main__':
