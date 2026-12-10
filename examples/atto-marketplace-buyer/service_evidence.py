@@ -8,6 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
+from indicative_price import indicative_usd
 from list_services import ASSETS, atomic, count, listed_price, listing_evidence, provider_fields
 
 API = 'https://api.atto.market'
@@ -40,7 +41,7 @@ def timing(row):
             'pendingCount': pending, 'closedCount': closed}
 
 
-def inspect(listing_id, *, include_brief=False, include_identity=False, get=fetch):
+def inspect(listing_id, *, include_brief=False, include_identity=False, include_indicative_usd=False, get=fetch):
     if str(UUID(listing_id)) != listing_id:
         raise ValueError('Use the exact lowercase listing UUID')
     url = f'{API}/v1/services/{listing_id}?includeRatings=true&includeResponsiveness=true'
@@ -51,7 +52,7 @@ def inspect(listing_id, *, include_brief=False, include_identity=False, get=fetc
     if asset not in ASSETS:
         raise ValueError('Unexpected service payment asset')
     raw_price = row.get('startingPriceAtomic')
-    listed_price(raw_price)  # Validate as the shortlist does; report the original exact string.
+    price = listed_price(raw_price)  # Validate as the shortlist does; report the original exact string.
     evidence = listing_evidence(row)
     provider = None
     if 'responsiveness' in row:
@@ -62,6 +63,8 @@ def inspect(listing_id, *, include_brief=False, include_identity=False, get=fetc
     service = {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
                'status': row['status'], 'asset': asset, 'startingPriceAtomic': raw_price,
                **evidence}
+    if include_indicative_usd:
+        service['indicativeUsd'] = indicative_usd(row) if price is not None else None
     if include_identity:
         title = row.get('title')
         if not isinstance(title, str) or not title:
@@ -87,6 +90,8 @@ def main(argv=None, *, get=fetch):
                         help='Include the public provider-written description and brief template')
     parser.add_argument('--include-identity', action='store_true',
                         help='Include the exact title and public provider attribution in the same read')
+    parser.add_argument('--include-indicative-usd', action='store_true',
+                        help='Include the optional USD estimate with its source timestamp; not used for a ceiling check')
     parser.add_argument('--check-ceiling', nargs=2, metavar=('ASSET', 'ATOMIC'),
                         help='Recheck the listed starting price against an inclusive ATTO or XNO ceiling')
     args = parser.parse_args(argv)
@@ -101,7 +106,8 @@ def main(argv=None, *, get=fetch):
                 raise ValueError('--check-ceiling expects ATTO or XNO and a nonnegative atomic integer '
                                  '(1–65 decimal digits, no leading zeros)')
         report = inspect(args.listing_id, include_brief=args.include_brief,
-                         include_identity=args.include_identity, get=get)
+                         include_identity=args.include_identity, include_indicative_usd=args.include_indicative_usd,
+                         get=get)
     except HTTPError as exc:
         status = exc.code
         exc.close()

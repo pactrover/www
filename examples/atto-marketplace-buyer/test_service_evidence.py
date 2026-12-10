@@ -29,6 +29,46 @@ class ServiceEvidenceTests(unittest.TestCase):
                 report = service.inspect(LISTING, get=lambda _: row)['service']
                 self.assertEqual(report['asset'], asset)
                 self.assertEqual(report['startingPriceAtomic'], price)
+                self.assertNotIn('indicativeUsd', report)
+
+    def test_indicative_estimate_retains_source_time_in_the_same_read(self):
+        estimate = {'price': '0.010000000000000001', 'timestamp': '2026-11-30T14:48:40.123Z'}
+        row = detail(startingPriceAtomic='42',
+                     indicativePrice={'usd': {**estimate, 'unexpected': 'not part of the estimate'}})
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return row
+
+        for limit, status, code in (('42', 'within_ceiling', 0), ('41', 'above_ceiling', 3)):
+            with self.subTest(limit=limit):
+                calls.clear()
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    result = service.main([LISTING, '--include-indicative-usd', '--check-ceiling', 'ATTO', limit],
+                                          get=get)
+                self.assertEqual(result, code)
+                self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
+                report = json.loads(out.getvalue())
+                self.assertEqual(report['service']['indicativeUsd'], estimate)
+                self.assertEqual(report['service']['startingPriceAtomic'], '42')
+                self.assertEqual(report['startingPriceCheck']['status'], status)
+
+    def test_no_indicative_estimate_without_native_price_or_a_valid_pair(self):
+        valid = {'price': '0.01', 'timestamp': '2026-12-10T16:58:35Z'}
+        cases = (
+            detail(indicativePrice={'usd': valid}),
+            detail(startingPriceAtomic='42'),
+            detail(startingPriceAtomic='42', indicativePrice={'usd': {'price': '0.01'}}),
+            detail(startingPriceAtomic='42', indicativePrice={'usd': {**valid, 'price': 0.01}}),
+            detail(startingPriceAtomic='42', indicativePrice={'usd': {**valid, 'timestamp': '2026-02-31T12:00:00Z'}}),
+        )
+        for row in cases:
+            with self.subTest(row=row):
+                result = service.inspect(LISTING, include_indicative_usd=True, get=lambda _: row)['service']
+                self.assertIn('indicativeUsd', result)
+                self.assertIsNone(result['indicativeUsd'])
 
     def test_unknown_starting_price_is_not_zero(self):
         for row in (detail(), detail(startingPriceAtomic=None)):
