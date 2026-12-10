@@ -96,6 +96,69 @@ class ShopReleaseTest(unittest.TestCase):
         self.assertEqual(result['changedFields'], [])
         self.assertEqual(result['inventory']['available'], 0)
 
+    def test_require_available_preserves_terms_result_and_checks_live_inventory(self):
+        cases = (
+            ({**ROW, 'inventory': INVENTORY}, 'match', 'available', 0),
+            ({**ROW, 'inventory': {**INVENTORY, 'available': 0, 'reserved': 9}},
+             'match', 'none_available', 3),
+            (ROW, 'match', 'unknown', 3),
+            ({**ROW, 'priceAtomic': '20000000000000', 'inventory': INVENTORY},
+             'changed', 'available', 3),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            path.write_text(json.dumps({**ROW, 'inventory': INVENTORY}), encoding='utf-8')
+            before = path.read_bytes()
+            for live, comparison, availability, exit_code in cases:
+                with self.subTest(comparison=comparison, availability=availability):
+                    calls = []
+
+                    def get(url):
+                        calls.append(url)
+                        return live
+
+                    code, out, err = self.run_cli(get, '--against', str(path), '--require-available')
+                    self.assertEqual((code, err), (exit_code, ''))
+                    result = json.loads(out)
+                    self.assertEqual(result['comparison'], comparison)
+                    self.assertEqual(result['availabilityCheck'], availability)
+                    self.assertEqual(calls, [URL])
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_availability_is_opt_in_for_an_existing_terms_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            path.write_text(json.dumps(ROW), encoding='utf-8')
+            live = {**ROW, 'inventory': {**INVENTORY, 'available': 0}}
+            code, out, err = self.run_cli(lambda _: live, '--against', str(path))
+        self.assertEqual((code, err), (0, ''))
+        result = json.loads(out)
+        self.assertEqual(result['comparison'], 'match')
+        self.assertNotIn('availabilityCheck', result)
+
+    def test_require_available_needs_against_and_performs_no_get_on_misuse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            for args in ((), ('--save', str(path))):
+                with self.subTest(args=args), self.assertRaises(SystemExit) as exc:
+                    self.run_cli(lambda _: self.fail('Unexpected GET'), *args, '--require-available')
+                self.assertEqual(exc.exception.code, 2)
+                self.assertFalse(path.exists())
+
+    def test_require_available_does_not_reclassify_lookup_or_invalid_inventory_errors(self):
+        def not_found(url):
+            raise HTTPError(url, 404, 'Not Found', Message(), None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            path.write_text(json.dumps(ROW), encoding='utf-8')
+            for get, message in ((not_found, 'HTTP 404'),
+                                 (lambda _: {**ROW, 'inventory': None}, 'Invalid inventory')):
+                with self.subTest(message=message):
+                    code, out, err = self.run_cli(get, '--against', str(path), '--require-available')
+                    self.assertEqual((code, out), (1, ''))
+                    self.assertIn(message, err)
+
     def test_cli_flags_changes_even_at_same_native_price(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'saved.json'
