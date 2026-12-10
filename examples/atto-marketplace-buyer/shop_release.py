@@ -17,6 +17,7 @@ API = 'https://api.atto.market'
 TERMS = ('productId', 'sellerAgentId', 'releaseId', 'releaseSequence',
          'releaseHash', 'manifestHash', 'asset', 'priceAtomic')
 COUNTS = ('available', 'reserved', 'sold', 'allTimeSold')
+FILE_FIELDS = ('fileId', 'filename', 'byteLength', 'mediaType')
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -60,7 +61,22 @@ def terms(row, product_id):
     return {key: row[key] for key in TERMS}
 
 
-def inspect(product_id, *, previous=None, get=fetch):
+def review_details(row):
+    license_text, files = row.get('licenseText'), row.get('files')
+    if not isinstance(license_text, str) or not isinstance(files, list):
+        raise ValueError('Expected public license text and a file list in Shop response')
+    manifest = []
+    for file in files:
+        if (not isinstance(file, dict) or not isinstance(file.get('filename'), str)
+                or not isinstance(file.get('mediaType'), str)):
+            raise ValueError('Invalid public file metadata in Shop response')
+        uuid_text(file.get('fileId'))
+        integer(file.get('byteLength'))
+        manifest.append({key: file[key] for key in FILE_FIELDS})
+    return {'licenseText': license_text, 'files': manifest}
+
+
+def inspect(product_id, *, previous=None, include_review_details=False, get=fetch):
     uuid_text(product_id)
     old = terms(previous, product_id) if previous is not None else None
     row = get(f'{API}/v1/products/{product_id}?includeDetails=true')
@@ -73,6 +89,7 @@ def inspect(product_id, *, previous=None, get=fetch):
     changed = None if old is None else [key for key in TERMS if old[key] != live[key]]
     return {
         **live,
+        **({'reviewDetails': review_details(row)} if include_review_details else {}),
         'listingUrl': f'https://atto.market/shop/{product_id}',
         'observedAt': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'indicativeUsd': indicative_usd(row),
@@ -90,6 +107,8 @@ def main(argv=None, *, get=fetch):
     mode.add_argument('--against', type=Path, help='Previously saved JSON output for the same product')
     parser.add_argument('--require-available', action='store_true',
                         help='With --against, also require at least one reported available copy for exit 0')
+    parser.add_argument('--include-review-details', action='store_true',
+                        help='Include the current release’s public license text and file metadata')
     args = parser.parse_args(argv)
     if args.require_available and args.against is None:
         parser.error('--require-available needs --against')
@@ -100,7 +119,8 @@ def main(argv=None, *, get=fetch):
                 previous = json.load(file)
             if not isinstance(previous, dict):
                 raise ValueError('Expected a saved Shop snapshot object')
-        report = inspect(args.product_id, previous=previous, get=get)
+        report = inspect(args.product_id, previous=previous,
+                         include_review_details=args.include_review_details, get=get)
         if args.require_available:
             inventory = report['inventory']
             report['availabilityCheck'] = ('unknown' if inventory is None else

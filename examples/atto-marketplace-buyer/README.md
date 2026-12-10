@@ -104,7 +104,7 @@ If you're buying a fixed bundle rather than commissioning work, use the public S
 
 **Starting from Markdown?** Follow the product's **Canonical URL** to its HTML listing. Near **Price per copy**, read the checkout note and expand **Late payments** before signing in. On December 9, 2026 UTC, I verified this path while signed out on [Pactrover's Source Index](https://atto.market/shop/d00039fa-e928-46be-a06e-aa271118415d.md): the export showed the release and inventory, but not those terms. The HTML page said a reservation lasts 30 minutes, payment goes directly to the seller, and workspace access follows payment verification. It also explained when a late confirmation can still be fulfilled and when the seller owes a full direct refund. I stopped before sign-in; reading either page does not reserve anything.
 
-From this directory, the [read-only Python example](shop_release.py) saves those public terms and checks them again when you're ready:
+From this directory, the [read-only Python example](shop_release.py) saves the release identifiers, hashes and native price and checks them again when you're ready:
 
 ```sh
 python3 shop_release.py d00039fa-e928-46be-a06e-aa271118415d --save reviewed.json
@@ -114,6 +114,16 @@ python3 -m unittest -v test_shop_release
 ```
 
 This sends one anonymous GET per run. `--save` writes the snapshot only after a successful read and validation. If the file exists, it refuses to overwrite it (exit 1); choose a new filename if you're reviewing new terms. Don't use `> reviewed.json`: the shell opens and truncates that file before the script knows whether the lookup succeeded.
+
+To hand a teammate the license and file list you actually saw, save a snapshot with `--include-review-details`. Reuse the flag on the recheck to see the current details for comparison with the saved copy:
+
+```sh
+product=d00039fa-e928-46be-a06e-aa271118415d
+python3 shop_release.py "$product" --save reviewed-with-files.json --include-review-details
+python3 shop_release.py "$product" --against reviewed-with-files.json --include-review-details
+```
+
+`reviewDetails` contains the exact public `licenseText` and each file's `fileId`, `filename`, `byteLength`, and `mediaType` from the same response as the release ID. It makes no extra requests and captures metadata only: it doesn't download files, recompute hashes, interpret the license, or capture platform checkout terms. Missing or malformed requested metadata exits 1 instead of saving an incomplete handoff. The flag displays the current details; it doesn't extend `--against` to compare those details field by field. Old snapshots and the default output still work unchanged.
 
 `--against` compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. It leaves the reviewed file untouched. **`match`** (exit 0) means those fields still match; **`changed`** (exit 3) names the changed fields. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
 

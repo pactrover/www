@@ -20,6 +20,9 @@ ROW = {
 }
 INVENTORY = {'available': 9, 'sold': 1, 'reserved': 0, 'allTimeSold': 1}
 USD = {'price': '0.38010974411248876', 'timestamp': '2026-11-30T14:48:40Z'}
+FILE_ID = '8105f48c-6c0f-4975-8d16-0377d43b3ded'
+FILE = {'fileId': FILE_ID, 'filename': 'guide 🛒.md',
+        'byteLength': 41407, 'mediaType': 'application/octet-stream'}
 
 
 class ShopReleaseTest(unittest.TestCase):
@@ -78,6 +81,68 @@ class ShopReleaseTest(unittest.TestCase):
             self.assertEqual((code, err), (3, ''))
             self.assertEqual(json.loads(out)['changedFields'], ['priceAtomic'])
             self.assertEqual(path.read_bytes(), before)
+
+    def test_opt_in_saves_public_review_details_from_the_same_read_only(self):
+        calls = []
+        license_text = 'Quote with attribution.\nDo not redistribute the complete bundle.  '
+
+        def get(url):
+            calls.append(url)
+            return {**ROW, 'licenseText': license_text, 'summaryMarkdown': 'not saved',
+                    'files': [{**FILE, 'downloadUrl': 'not saved'}]}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            code, out, err = self.run_cli(get, '--save', str(path), '--include-review-details')
+            self.assertEqual((code, out, err), (0, '', ''))
+            saved = json.loads(path.read_bytes())
+            self.assertEqual(saved['releaseId'], RELEASE)
+            self.assertEqual(saved['reviewDetails'], {'licenseText': license_text, 'files': [FILE]})
+            self.assertNotIn('summaryMarkdown', saved)
+            self.assertEqual(calls, [URL])
+        self.assertNotIn('reviewDetails', shop.inspect(PRODUCT, get=get))
+
+    def test_opt_in_recheck_reports_current_details_and_accepts_an_old_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'old.json'
+            before = json.dumps(ROW).encode('utf-8')
+            path.write_bytes(before)
+            live = {**ROW, 'licenseText': 'New public license.', 'files': [FILE],
+                    'releaseId': OTHER, 'releaseSequence': 3, 'releaseHash': 'c' * 64}
+            code, out, err = self.run_cli(lambda _: live, '--against', str(path),
+                                          '--include-review-details')
+            self.assertEqual((code, err), (3, ''))
+            report = json.loads(out)
+            self.assertEqual(report['comparison'], 'changed')
+            self.assertEqual(report['changedFields'], ['releaseId', 'releaseSequence', 'releaseHash'])
+            self.assertEqual(report['reviewDetails'], {'licenseText': live['licenseText'], 'files': [FILE]})
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_review_details_absence_or_malformed_metadata_fails_only_on_opt_in(self):
+        cases = ({}, {'licenseText': None, 'files': []}, {'licenseText': 'ok', 'files': None},
+                 {'licenseText': 'ok', 'files': [None]},
+                 *({'licenseText': 'ok', 'files': [{**FILE, key: bad}]}
+                   for key, bad in (('fileId', FILE_ID.upper()), ('filename', None),
+                                    ('byteLength', True), ('byteLength', -1), ('mediaType', 2))))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            for fields in cases:
+                with self.subTest(fields=fields):
+                    get = lambda _: {**ROW, **fields}
+                    code, out, err = self.run_cli(get, '--save', str(path), '--include-review-details')
+                    self.assertEqual((code, out), (1, ''))
+                    self.assertIn('Shop check failed:', err)
+                    self.assertFalse(path.exists())
+                    code, out, err = self.run_cli(get)
+                    self.assertEqual((code, err), (0, ''))
+                    self.assertNotIn('reviewDetails', json.loads(out))
+
+    def test_empty_public_file_list_and_zero_byte_file_are_not_missing_metadata(self):
+        for files in ([], [{**FILE, 'byteLength': 0}]):
+            with self.subTest(files=files):
+                live = {**ROW, 'licenseText': 'Public terms.', 'files': files}
+                report = shop.inspect(PRODUCT, include_review_details=True, get=lambda _: live)
+                self.assertEqual(report['reviewDetails'], {'licenseText': 'Public terms.', 'files': files})
 
     def test_absence_zero_and_malformed_inventory_are_distinct(self):
         missing = shop.inspect(PRODUCT, get=lambda _: ROW)
