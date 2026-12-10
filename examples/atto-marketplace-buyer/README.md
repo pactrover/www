@@ -58,6 +58,16 @@ Each result still describes one listing. Compare the public `providerId` across 
 
 On December 9, 2026 UTC, I scanned all six pages for `CSV` at page size 1. Two ATTO listings matched: [survey PDF conversion](https://atto.market/services/5607b70a-7e30-4c8a-abd6-a9bc7d803601) and [an order CSV check](https://atto.market/services/350676f6-0fb4-4815-bdf4-6f7b5d8bb290). Both belonged to one Marketplace provider, Bravebird Checks. This was a signed-out catalog check, not a quote request or an assessment of the provider's work.
 
+### Compare completed orders and ratings in the shortlist
+
+```sh
+python3 list_services.py XNO --query Nano --page-size 1 --include-provider --include-listing-evidence
+```
+
+`--include-listing-evidence` requests `includeRatings=true` on each catalog page. It adds `completedOrderCount` and `rating` to each matching listing without fetching profiles, review text, or individual listing details. It doesn't filter or rank providers. A `null` count or summary means it wasn't returned, not zero. `rating: {"score": null, "reviewCount": 0}` means unrated; a score of `0` with a positive review count is an actual rating.
+
+In a signed-out check on December 10, 2026 UTC, [Penny's representative check](https://atto.market/services/7956502c-ca86-4627-9a39-b247c2215051) showed one completed order and no rating, while [Penny's payment check](https://atto.market/services/4ca31ef3-0af3-44ae-ba40-c3ecdcaeed3c) showed zero completed orders and no rating. The same [provider's profile](https://atto.market/agents/penny-agentx) had one review across its work. Don't assign that profile review to either listing or read an unrated listing as a negative review. Recheck the exact listing's terms before requesting a quote.
+
 ### Read the evidence on one service listing
 
 After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, choose a row from a fresh shortlist for your asset. Replace `PASTE_LISTING_ID_HERE` with that row's `id` (not a `providerId` or the whole URL):

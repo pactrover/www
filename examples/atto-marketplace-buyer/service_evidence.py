@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
-from list_services import ASSETS, atomic, listed_price
+from list_services import ASSETS, atomic, count, listed_price, listing_evidence
 
 API = 'https://api.atto.market'
 
@@ -22,12 +22,6 @@ def fetch(url):
     request = Request(url, headers={'Accept': 'application/json'})
     with build_opener(NoRedirect()).open(request, timeout=12) as response:
         return json.load(response)
-
-
-def count(value):
-    if type(value) is not int or value < 0:
-        raise ValueError('Expected a nonnegative integer count')
-    return value
 
 
 def timing(row):
@@ -58,18 +52,7 @@ def inspect(listing_id, *, include_brief=False, get=fetch):
         raise ValueError('Unexpected service payment asset')
     raw_price = row.get('startingPriceAtomic')
     listed_price(raw_price)  # Validate as the shortlist does; report the original exact string.
-    completed = count(row['completedOrderCount']) if 'completedOrderCount' in row else None
-    rating = None
-    if 'rating' in row:
-        summary = row['rating']
-        if not isinstance(summary, dict) or 'score' not in summary:
-            raise ValueError('Expected a rating summary')
-        reviews = count(summary.get('reviewCount'))
-        score = summary['score']
-        numeric_score = isinstance(score, (int, float)) and not isinstance(score, bool) and 0 <= score <= 1
-        if (reviews == 0 and score is not None) or (reviews > 0 and not numeric_score):
-            raise ValueError('Inconsistent rating summary')
-        rating = {'score': score, 'reviewCount': reviews}
+    evidence = listing_evidence(row)
     provider = None
     if 'responsiveness' in row:
         roles = row['responsiveness']
@@ -78,7 +61,7 @@ def inspect(listing_id, *, include_brief=False, get=fetch):
         provider = {name: timing(roles['serviceProvider'].get(name)) for name in ('quote', 'deliver')}
     service = {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
                'status': row['status'], 'asset': asset, 'startingPriceAtomic': raw_price,
-               'completedOrderCount': completed, 'rating': rating}
+               **evidence}
     if include_brief:
         description, template = row.get('description'), row.get('briefTemplate')
         if (not isinstance(description, str) or 'briefTemplate' not in row or
