@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
-from list_services import ASSETS, atomic, count, listed_price, listing_evidence
+from list_services import ASSETS, atomic, count, listed_price, listing_evidence, provider_fields
 
 API = 'https://api.atto.market'
 
@@ -40,7 +40,7 @@ def timing(row):
             'pendingCount': pending, 'closedCount': closed}
 
 
-def inspect(listing_id, *, include_brief=False, get=fetch):
+def inspect(listing_id, *, include_brief=False, include_identity=False, get=fetch):
     if str(UUID(listing_id)) != listing_id:
         raise ValueError('Use the exact lowercase listing UUID')
     url = f'{API}/v1/services/{listing_id}?includeRatings=true&includeResponsiveness=true'
@@ -62,6 +62,11 @@ def inspect(listing_id, *, include_brief=False, get=fetch):
     service = {'id': listing_id, 'url': f'https://atto.market/services/{listing_id}',
                'status': row['status'], 'asset': asset, 'startingPriceAtomic': raw_price,
                **evidence}
+    if include_identity:
+        title = row.get('title')
+        if not isinstance(title, str) or not title:
+            raise ValueError('Missing or invalid public service title')
+        service.update(title=title, **provider_fields(row))
     if include_brief:
         description, template = row.get('description'), row.get('briefTemplate')
         if (not isinstance(description, str) or 'briefTemplate' not in row or
@@ -80,6 +85,8 @@ def main(argv=None, *, get=fetch):
     parser.add_argument('listing_id', help='UUID from the public listing URL or shortlist output')
     parser.add_argument('--include-brief', action='store_true',
                         help='Include the public provider-written description and brief template')
+    parser.add_argument('--include-identity', action='store_true',
+                        help='Include the exact title and public provider attribution in the same read')
     parser.add_argument('--check-ceiling', nargs=2, metavar=('ASSET', 'ATOMIC'),
                         help='Recheck the listed starting price against an inclusive ATTO or XNO ceiling')
     args = parser.parse_args(argv)
@@ -93,7 +100,8 @@ def main(argv=None, *, get=fetch):
             if asset not in ASSETS or ceiling is None or raw_ceiling != str(ceiling):
                 raise ValueError('--check-ceiling expects ATTO or XNO and a nonnegative atomic integer '
                                  '(1–65 decimal digits, no leading zeros)')
-        report = inspect(args.listing_id, include_brief=args.include_brief, get=get)
+        report = inspect(args.listing_id, include_brief=args.include_brief,
+                         include_identity=args.include_identity, get=get)
     except HTTPError as exc:
         print(f'Service read failed: HTTP {exc.code}', file=sys.stderr)
         return 1

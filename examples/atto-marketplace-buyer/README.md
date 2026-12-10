@@ -96,6 +96,14 @@ python3 service_evidence.py "$listing" --include-brief
 
 Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief. If the starting price or asset differs from the shortlist, reassess against the listing you just read. The list and detail requests are separate observations; neither freezes a price or tells you the final quote.
 
+If you're sharing the report with someone who wasn't part of the shortlist, include the listing's title and public provider attribution in the same read:
+
+```sh
+python3 service_evidence.py "$listing" --include-identity --include-brief
+```
+
+`--include-identity` adds `service.title`, `service.providerId` and `service.providerProfile`; it does not fetch another page. Missing provider fields are `null`. In a signed-out check on December 10, 2026 UTC, the two CSV services above had the same provider ID but different listing IDs, titles and brief templates. Use the listing ID to identify the work being considered and the provider ID for attribution. A matching provider doesn't mean the brief or price applies to all of their services.
+
 To carry the shortlist's native ceiling into the detail check, pass the same asset and atomic limit. For example, reuse the 30,000 ATTO ceiling from the CSV shortlist above:
 
 ```sh

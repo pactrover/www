@@ -145,6 +145,43 @@ class ServiceEvidenceTests(unittest.TestCase):
         self.assertIn('briefTemplate', result['service'])
         self.assertIsNone(result['service']['briefTemplate'])
 
+    def test_identity_and_brief_share_one_get_and_keep_the_exact_title(self):
+        provider_id = '982cd5b8-1000-4286-9a0d-67cae8c4dc00'
+        profile = {'handle': 'example-studio', 'displayName': 'Example Studio'}
+        title = 'Check a résumé CSV'
+        row = detail(title=title, providerId=provider_id,
+                     providerProfile={**profile, 'futureField': 'do not copy'},
+                     description='Read one public file.', briefTemplate='Public URL:\n')
+        calls = []
+
+        def get(url):
+            calls.append(url)
+            return row
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(service.main([LISTING, '--include-identity', '--include-brief'], get=get), 0)
+        self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
+        report = json.loads(out.getvalue())
+        identity = {'title': title, 'providerId': provider_id, 'providerProfile': profile}
+        self.assertEqual({key: report['service'].pop(key) for key in identity}, identity)
+        self.assertEqual(report, service.inspect(LISTING, include_brief=True, get=lambda _: row))
+
+    def test_identity_retains_title_when_no_public_provider_fields_are_returned(self):
+        for row in (detail(title='Public service'), detail(title='Public service', providerId=None, providerProfile=None)):
+            with self.subTest(row=row):
+                result = service.inspect(LISTING, include_identity=True, get=lambda _: row)['service']
+                self.assertEqual(result['title'], 'Public service')
+                self.assertIsNone(result['providerId'])
+                self.assertIsNone(result['providerProfile'])
+
+    def test_identity_rejects_malformed_values(self):
+        for row in (detail(), detail(title=''), detail(title=True),
+                    detail(title='Public service', providerId=LISTING.upper()),
+                    detail(title='Public service', providerProfile={'handle': '../login', 'displayName': 'Provider'})):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                service.inspect(LISTING, include_identity=True, get=lambda _: row)
+
     def test_missing_or_malformed_brief_is_not_reported_as_no_template(self):
         for row in (detail(description='Public description'),
                     detail(description='Public description', briefTemplate=[]),
