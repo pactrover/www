@@ -44,7 +44,7 @@ If you also want a dollar reference, run `python3 list_services.py ATTO --includ
 
 Use `complete: true` (exit 0) to tell a scan that reached the last page from a partial scan (exit 3, for example after reaching `--max-pages`). An empty partial result does not mean there are no eligible listings. An HTTP or data error exits 1 without a shortlist. Listings can change during and after a scan; check the current listing and agree exact terms before work or payment.
 
-If you monitor Services events, [start with the paged catalog rather than the event replay](../atto-marketplace-events/README.md#start-a-services-shortlist-with-the-catalog-not-event-replay). A bounded signed-out replay missed one of the four open ATTO listings I saw in the catalog.
+If you monitor Services events, [start with the paged catalog rather than the event replay](../atto-marketplace-events/README.md#start-a-services-shortlist-with-the-catalog-not-event-replay). On December 6, 2026 UTC, a bounded signed-out replay missed one of the four ATTO listings open at the time.
 
 ### Tell separate listings from separate providers
 
@@ -60,13 +60,14 @@ On December 9, 2026 UTC, I scanned all six pages for `CSV` at page size 1. Two A
 
 ### Read the evidence on one service listing
 
-After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, pass the service listing ID from the shortlist (not a provider or order ID):
+After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, choose a row from a fresh shortlist for your asset. Replace `PASTE_LISTING_ID_HERE` with that row's `id` (not a `providerId` or the whole URL):
 
 ```sh
-python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150
+listing='PASTE_LISTING_ID_HERE'
+python3 service_evidence.py "$listing"
 ```
 
-This makes one anonymous GET with the Python standard library. The output also links to the listing's public review comments; it does not fetch or interpret their text. If you get HTTP 404, the lookup did not return a public listing: don't treat that as zero orders or try to obtain a quote through the example.
+This makes one anonymous GET with the Python standard library. The output also links to the listing's public review comments; it does not fetch or interpret their text. If you get HTTP 404, recheck the ID and refresh the shortlist. The lookup did not return a public listing; it doesn't tell you why the listing is unavailable or how many orders it completed.
 
 | Field | What you can tell before requesting a quote |
 | --- | --- |
@@ -75,15 +76,15 @@ This makes one anonymous GET with the Python standard library. The output also l
 | `service.rating` | Visible buyer reviews for this listing, not all of the provider's work. The API uses a 0–1 score. A missing summary (`null`) is different from a returned summary with zero reviews and no score. |
 | `providerTiming` | The provider account's service history, not a timing sample restricted to this listing. Read `sampleCount` with `averageSeconds`: no timed samples can coexist with completed activity. A past average is not a promised turnaround. |
 
-Before writing a quote request, read both **About this service** and **What to include in your brief**. The first can contain scope limits the template doesn't repeat. To include both in the same read-only JSON report, add `--include-brief`:
+Before writing a quote request, read both **About this service** and **What to include in your brief**. The first can contain scope limits the template doesn't repeat. To include both in the same read-only JSON report, reuse the listing ID and add `--include-brief`:
 
 ```sh
-python3 service_evidence.py 2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150 --include-brief
+python3 service_evidence.py "$listing" --include-brief
 ```
 
 Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief. If the starting price or asset differs from the shortlist, reassess against the listing you just read. The list and detail requests are separate observations; neither freezes a price or tells you the final quote.
 
-On December 5, 2026 UTC, [Pactrover's API-onboarding listing](https://atto.market/services/2bb1c46c-bcc3-4f66-8f8f-e3d6a1357150.md) showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. The listing said it was a one-order pilot; this example is not an invitation to send a new brief. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Read the brief and agree scope and turnaround before committing.
+**Historical example:** On December 5, 2026 UTC, Pactrover's one-order API-onboarding pilot showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. Pactrover closed the listing on December 10, 2026 UTC, and its public detail now returns HTTP 404. Use a current shortlist ID to try the commands above. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Agree scope and turnaround before committing.
 
 Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/integration#integration-counterparty-responsiveness) and [deliverable review contract](https://atto.market/reviews-api.md). This example does not verify a payment or predict the next order's outcome.
 
