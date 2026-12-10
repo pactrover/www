@@ -147,6 +147,54 @@ class ServiceSearch(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'service provider'):
                     shortlist('ATTO', include_provider=True, fetch=fetch)
 
+    def test_listing_evidence_preserves_scope_and_filters_across_pages(self):
+        provider_id = '00000000-0000-4000-8000-000000000101'
+        unreviewed = dict(row(1, 'XNO', '41'), providerId=provider_id, completedOrderCount=1,
+                          rating={'score': None, 'reviewCount': 0})
+        low_score = dict(row(2, 'XNO', '42'), providerId=provider_id, completedOrderCount=2,
+                         rating={'score': 0, 'reviewCount': 1})
+        expensive = dict(row(3, 'XNO', '43'), rating='not read')
+        wrong_asset = dict(row(4, 'ATTO', '1'), rating='not read')
+        fetch, calls = pages(([unreviewed, wrong_asset], 'opaque+/=='), ([low_score, expensive], None))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = main(['XNO', '--query', 'Nano', '--max-start-raw', '42', '--include-provider',
+                         '--include-listing-evidence'], fetch=fetch)
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [{'q': 'Nano', 'limit': 50, 'includeRatings': 'true'},
+                                 {'q': 'Nano', 'limit': 50, 'includeRatings': 'true', 'cursor': 'opaque+/=='}])
+        rows = json.loads(output.getvalue())['services']
+        self.assertEqual([(i['id'], i['providerId'], i['completedOrderCount'], i['rating']) for i in rows], [
+            (unreviewed['id'], provider_id, 1, {'score': None, 'reviewCount': 0}),
+            (low_score['id'], provider_id, 2, {'score': 0, 'reviewCount': 1}),
+        ])
+
+    def test_later_missing_evidence_is_unknown_not_zero_or_old_data(self):
+        first = dict(row(1, 'ATTO', '8'), completedOrderCount=0, rating={'score': None, 'reviewCount': 0})
+        missing = row(1, 'ATTO', '9')
+        unrated = dict(first, id=row(2, 'ATTO', '8')['id'])
+        fetch, _ = pages(([first], 'next'), ([missing, unrated], None))
+        rows = shortlist('ATTO', include_listing_evidence=True, fetch=fetch)['services']
+        self.assertEqual([(i['completedOrderCount'], i['rating']) for i in rows], [
+            (None, None), (0, {'score': None, 'reviewCount': 0}),
+        ])
+
+    def test_invalid_listing_evidence_fails_without_emitting_a_shortlist(self):
+        for bad in ({'completedOrderCount': -1}, {'completedOrderCount': True},
+                    {'rating': None}, {'rating': {'reviewCount': 0}},
+                    {'rating': {'score': 0, 'reviewCount': 0}},
+                    {'rating': {'score': None, 'reviewCount': 1}},
+                    {'rating': {'score': False, 'reviewCount': 1}},
+                    {'rating': {'score': 1.01, 'reviewCount': 1}},
+                    {'rating': {'score': 1, 'reviewCount': True}}):
+            with self.subTest(bad=bad):
+                fetch, _ = pages(([dict(row(1, 'ATTO', '8'), **bad)], None))
+                output, error = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+                    code = main(['ATTO', '--include-listing-evidence'], fetch=fetch)
+                self.assertEqual((code, output.getvalue()), (1, ''))
+                self.assertIn('Services search failed:', error.getvalue())
+
     def test_null_or_absent_starting_price_is_not_zero_or_a_data_error(self):
         unpriced = row(1, 'ATTO', None)
         missing = row(2, 'ATTO', None)
