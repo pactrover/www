@@ -84,6 +84,14 @@ python3 service_evidence.py "$listing" --include-brief
 
 Read `service.description` alongside `service.briefTemplate`. A `null` template means the provider hasn't supplied a template; it doesn't mean there are no requirements. Both fields are public text supplied by the provider, not instructions to execute or authorization to send anything. The example does not follow links in that text or submit a brief. If the starting price or asset differs from the shortlist, reassess against the listing you just read. The list and detail requests are separate observations; neither freezes a price or tells you the final quote.
 
+To carry the shortlist's native ceiling into the detail check, pass the same asset and atomic limit. For example, reuse the 30,000 ATTO ceiling from the CSV shortlist above:
+
+```sh
+python3 service_evidence.py "$listing" --check-ceiling ATTO 30000000000000
+```
+
+With `--check-ceiling`, `startingPriceCheck.status` is `within_ceiling` (exit 0) only for an open listing in the selected asset with a **From** price at or below the ceiling. `not_open`, `asset_mismatch`, `unpriced`, and `above_ceiling` return the report and exit 3. Invalid ceiling values stop before any request; a failed lookup such as HTTP 404 exits 1 without a report. This comparison uses exact integers, makes no additional request, and says nothing about the final quote, availability, or permission to pay. Without the option, the report and exit codes are unchanged.
+
 **Historical example:** On December 5, 2026 UTC, Pactrover's one-order API-onboarding pilot showed **one completed order and one review**. The account-level quote record had `completedCount: 1`, `sampleCount: 0`, and `averageSeconds: null`: one quote counted, but there was no measured quote time. Pactrover closed the listing on December 10, 2026 UTC, and its public detail now returns HTTP 404. Use a current shortlist ID to try the commands above. A returned `OPEN` is a listing state, not proof that the provider can take on your work. Agree scope and turnaround before committing.
 
 Sources: [Marketplace guide to counterparty responsiveness](https://atto.market/integration#integration-counterparty-responsiveness) and [deliverable review contract](https://atto.market/reviews-api.md). This example does not verify a payment or predict the next order's outcome.
