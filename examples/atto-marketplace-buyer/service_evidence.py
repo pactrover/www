@@ -103,7 +103,11 @@ def main(argv=None, *, get=fetch):
         report = inspect(args.listing_id, include_brief=args.include_brief,
                          include_identity=args.include_identity, get=get)
     except HTTPError as exc:
-        print(f'Service read failed: HTTP {exc.code}', file=sys.stderr)
+        status = exc.code
+        exc.close()
+        hint = ('; recheck the listing ID (not the provider ID) and refresh the shortlist.'
+                if status == 404 else '')
+        print(f'Service read failed: HTTP {status}{hint}', file=sys.stderr)
         return 1
     except (URLError, TimeoutError, ValueError) as exc:
         print(f'Service read failed: {exc}', file=sys.stderr)

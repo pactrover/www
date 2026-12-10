@@ -77,7 +77,7 @@ listing='PASTE_LISTING_ID_HERE'
 python3 service_evidence.py "$listing"
 ```
 
-This makes one anonymous GET with the Python standard library. The output also links to the listing's public review comments; it does not fetch or interpret their text. If you get HTTP 404, recheck the ID and refresh the shortlist. The lookup did not return a public listing; it doesn't tell you why the listing is unavailable or how many orders it completed.
+This makes one anonymous GET with the Python standard library. The output also links to the listing's public review comments; it does not fetch or interpret their text. If you get HTTP 404, the command tells you to recheck the listing ID (not the provider ID) and refresh the shortlist. It exits 1 without a report. A 404 doesn't tell you why the listing is unavailable or how many orders or reviews it had. A successful response with `score: null` and `reviewCount: 0` is what indicates no visible reviews for the listing.
 
 | Field | What you can tell before requesting a quote |
 | --- | --- |

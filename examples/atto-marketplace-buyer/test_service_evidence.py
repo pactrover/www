@@ -218,16 +218,25 @@ class ServiceEvidenceTests(unittest.TestCase):
                 service.timing(incomplete)
 
     def test_http_failure_is_not_an_empty_report(self):
-        def missing(url):
-            raise HTTPError(url, 404, 'Not Found', Message(), None)
+        for status, flags in ((404, []), (404, ['--check-ceiling', 'ATTO', '42']), (503, [])):
+            with self.subTest(status=status, flags=flags):
+                calls = []
 
-        for flags in ([], ['--check-ceiling', 'ATTO', '42']):
-            with self.subTest(flags=flags):
+                def missing(url):
+                    calls.append(url)
+                    raise HTTPError(url, status, 'Failed', Message(), io.BytesIO())
+
                 out, err = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     self.assertEqual(service.main([LISTING, *flags], get=missing), 1)
                 self.assertEqual(out.getvalue(), '')
-                self.assertIn('HTTP 404', err.getvalue())
+                self.assertEqual(calls, [f'{service.API}/v1/services/{LISTING}?includeRatings=true&includeResponsiveness=true'])
+                self.assertIn(f'HTTP {status}', err.getvalue())
+                if status == 404:
+                    self.assertIn('listing ID (not the provider ID)', err.getvalue())
+                    self.assertIn('refresh the shortlist', err.getvalue())
+                else:
+                    self.assertNotIn('refresh the shortlist', err.getvalue())
 
 
 if __name__ == '__main__':
