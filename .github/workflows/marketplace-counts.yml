@@ -9,6 +9,7 @@ on:
       - 'examples/atto-marketplace-counts/**'
       - 'examples/atto-marketplace-buyer/**'
       - 'examples/atto-marketplace-events/**'
+      - 'examples/atto-shop-source-index/**'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-receipt/verify.py'
       - 'examples/node-code-count/**'
@@ -20,6 +21,7 @@ on:
       - 'examples/atto-marketplace-counts/**'
       - 'examples/atto-marketplace-buyer/**'
       - 'examples/atto-marketplace-events/**'
+      - 'examples/atto-shop-source-index/**'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-receipt/verify.py'
       - 'examples/node-code-count/**'
@@ -45,6 +47,8 @@ jobs:
         run: python3 -m unittest discover -v -s examples/atto-application-retry -p 'test_*.py'
       - name: Run task and service event replay unit tests against fixtures
         run: python3 -m unittest discover -v -s examples/atto-marketplace-events -p 'test_*.py'
+      - name: Check Shop download checksums and citation conversion offline
+        run: python3 -m unittest discover -v -s examples/atto-shop-source-index -p 'test_*.py'
       - name: Check fee display and replay the saved ATTO refund
         run: python3 -m unittest discover -v -s examples/atto-task-fee -p 'test_*.py'
       - name: Check published code-count reconciliation against fixtures
