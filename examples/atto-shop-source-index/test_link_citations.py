@@ -13,6 +13,17 @@ SAMPLE = (
 
 
 class LinkCitationsTest(unittest.TestCase):
+    def test_public_checksums_cover_both_downloads_and_match_the_converter(self):
+        rows = (Path(__file__).with_name("SHA256SUMS")).read_text(encoding="ascii").splitlines()
+        self.assertEqual(len(rows), 2)
+        checksums = {}
+        for row in rows:
+            self.assertRegex(row, r"\A[0-9a-f]{64}  crypto-node-source-index\.(?:md|csv)\Z")
+            digest, filename = row.split("  ", 1)
+            checksums[filename] = digest
+        self.assertEqual(set(checksums), {"crypto-node-source-index.md", "crypto-node-source-index.csv"})
+        self.assertEqual(checksums["crypto-node-source-index.md"], tool.INPUT_SHA256)
+
     def test_adjacent_links_table_and_sources(self):
         markdown, citations, sources = tool.link_citations(SAMPLE)
         self.assertEqual((citations, sources), (3, 2))
