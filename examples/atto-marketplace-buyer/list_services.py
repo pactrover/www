@@ -14,6 +14,10 @@ from indicative_price import indicative_usd
 
 API = 'https://api.atto.market/v1/services'
 ASSETS = ('ATTO', 'XNO')
+QUERY_LIMIT = 120
+# Python treats U+0085 as whitespace; the Services API rejects it even at the edges.
+QUERY_PADDING = re.compile(r'\A[^\S\u0085]+|[^\S\u0085]+\Z')
+QUERY_CONTROLS = re.compile(r'[\x00-\x1f\x7f-\x9f]')
 
 
 def atomic(value):
@@ -66,6 +70,10 @@ def shortlist(asset, *, query=None, max_start=None, page_size=50, max_pages=20,
 
     params: dict[str, int | str] = {'limit': page_size}
     if query is not None:
+        trimmed = QUERY_PADDING.sub('', query)
+        if len(trimmed) > QUERY_LIMIT or QUERY_CONTROLS.search(trimmed):
+            raise ValueError(f'--query must be at most {QUERY_LIMIT} Unicode code points '
+                             'without control characters after trimming outer whitespace')
         params['q'] = query
     seen_cursors, matches = set(), {}
     result = {'asset': asset, 'maxStartingPriceAtomic': None if max_start is None else str(max_start),
@@ -116,7 +124,8 @@ def parse_atomic(value):
 def main(argv=None, *, fetch=fetch_page):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('asset', choices=ASSETS)
-    parser.add_argument('--query', help='Public title/description search; do not send private text')
+    parser.add_argument('--query', help=f'Public title/description search (up to {QUERY_LIMIT} Unicode code points '
+                                        'after trimming outer whitespace); do not send private text')
     parser.add_argument('--max-start-raw', type=parse_atomic, help='Inclusive ceiling in the selected asset’s atomic units')
     parser.add_argument('--include-indicative-usd', action='store_true',
                         help='Show the optional USD estimate with its source timestamp; never used for filtering')

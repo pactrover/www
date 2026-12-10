@@ -38,6 +38,28 @@ class ServiceSearch(unittest.TestCase):
             'url': 'https://atto.market/services/00000000-0000-4000-8000-000000000002',
         }])
 
+    def test_query_limit_uses_code_points_after_trimming_and_keeps_q_across_pages(self):
+        for query in ('a' * 120, '\t' + '🐙' * 120 + '\u00a0', ' '):
+            with self.subTest(query=query):
+                fetch, calls = pages(([], 'opaque+/=='), ([], None))
+                result = shortlist('ATTO', query=query, page_size=1, fetch=fetch)
+                self.assertTrue(result['complete'])
+                self.assertEqual(calls, [{'q': query, 'limit': 1},
+                                         {'q': query, 'limit': 1, 'cursor': 'opaque+/=='}])
+
+    def test_bad_query_makes_no_request_and_reports_the_rule_without_echoing_input(self):
+        for query in ('a' * 121, '🐙' * 121, 'nonpublic\ttext', '\u0085CSV\u0085', '\x7fCSV'):
+            with self.subTest(query=query):
+                fetch, calls = pages(([], None))
+                output, error = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+                    status = main(['ATTO', '--query', query], fetch=fetch)
+                self.assertEqual((status, calls, output.getvalue()), (1, [], ''))
+                self.assertIn('--query', error.getvalue())
+                self.assertIn('120 Unicode code points', error.getvalue())
+                self.assertIn('control characters', error.getvalue())
+                self.assertNotIn(query, error.getvalue())
+
     def test_inclusive_raw_ceiling_without_rounding_or_cross_asset_comparison(self):
         edge = '1000000000000000000000000000000'
         fetch, _ = pages(([row(1, 'XNO', edge), row(2, 'XNO', str(int(edge) + 1)),
