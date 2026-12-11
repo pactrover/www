@@ -9,6 +9,8 @@ on:
       - 'examples/atto-receipt-offline/**'
       - 'examples/nano-marketplace-receipt/**'
       - 'examples/atto-payout-snapshot/**'
+      # receipt_coverage.py imports the shared Marketplace paging helpers.
+      - 'examples/atto-marketplace-counts/snapshot.py'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-direct-payment/**'
   pull_request:
@@ -19,6 +21,8 @@ on:
       - 'examples/atto-receipt-offline/**'
       - 'examples/nano-marketplace-receipt/**'
       - 'examples/atto-payout-snapshot/**'
+      # receipt_coverage.py imports the shared Marketplace paging helpers.
+      - 'examples/atto-marketplace-counts/snapshot.py'
       - 'examples/atto-task-fee/**'
       - 'examples/atto-direct-payment/**'
 
