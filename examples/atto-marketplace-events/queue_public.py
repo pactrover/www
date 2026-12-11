@@ -49,22 +49,61 @@ def capture(url, sent):
     return raw
 
 
-def checkpoint(db, url):
-    # IDs are canonical decimal text. Sort first by length, then lexically.
-    row = db.execute('''SELECT event_id FROM queued_events WHERE feed = ?
-                        ORDER BY length(event_id) DESC, event_id DESC LIMIT 1''', (url,)).fetchone()
-    return row[0] if row is not None else None
-
-
-def poll(db, types, *, get=capture):
+def subscription(types):
     types = sorted(set(types))
     if not types or not set(types).issubset(PUBLIC_TYPES):
         raise ValueError('Select one or more task or service discovery event types')
-    url = f'{FEED}?{urlencode({"types": ",".join(types)})}'
+    return types, f'{FEED}?{urlencode({"types": ",".join(types)})}'
+
+
+def initialize(db):
     db.execute('PRAGMA synchronous = FULL')
     db.execute('''CREATE TABLE IF NOT EXISTS queued_events (
         feed TEXT NOT NULL, event_id TEXT NOT NULL, event_type TEXT NOT NULL,
         event_json TEXT NOT NULL, PRIMARY KEY (feed, event_id))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS event_checkpoints (
+        feed TEXT PRIMARY KEY NOT NULL, event_id TEXT NOT NULL)''')
+
+
+def checkpoint(db, url):
+    # Older databases kept only queue rows. Use the last one until the first
+    # successful queueing or acknowledgement persists a separate checkpoint.
+    return db.execute('''SELECT coalesce(
+        (SELECT event_id FROM event_checkpoints WHERE feed = ?),
+        (SELECT event_id FROM queued_events WHERE feed = ?
+         ORDER BY length(event_id) DESC, event_id DESC LIMIT 1))''', (url, url)).fetchone()[0]
+
+
+def save_checkpoint(db, url, last):
+    db.execute('''INSERT INTO event_checkpoints (feed, event_id) VALUES (?, ?)
+                  ON CONFLICT(feed) DO UPDATE SET event_id = excluded.event_id''', (url, last))
+
+
+def ack_through(db, types, event_id):
+    """Delete a caller-confirmed handled prefix, keeping the capture checkpoint."""
+    cursor_number(event_id)
+    types, url = subscription(types)
+    initialize(db)
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        last = checkpoint(db, url)
+        target = db.execute('SELECT 1 FROM queued_events WHERE feed = ? AND event_id = ?',
+                            (url, event_id)).fetchone()
+        if target is None:
+            raise ValueError('Acknowledgement ID must be queued for this exact subscription')
+        if last is None or cursor_number(event_id) > cursor_number(last):
+            raise ValueError('Acknowledgement ID is beyond the capture checkpoint')
+        save_checkpoint(db, url, last)
+        # Canonical decimal text sorts numerically by length, then lexically.
+        removed = db.execute('''DELETE FROM queued_events WHERE feed = ?
+                                AND (length(event_id), event_id) <= (?, ?)''',
+                             (url, len(event_id), event_id)).rowcount
+    return {'types': types, 'acknowledgedThrough': event_id, 'deleted': removed, 'checkpoint': last}
+
+
+def poll(db, types, *, get=capture):
+    types, url = subscription(types)
+    initialize(db)
     sent = checkpoint(db, url)
     last = sent
     low = 0 if sent is None else cursor_number(sent)
@@ -80,13 +119,15 @@ def poll(db, types, *, get=capture):
         rows.append((url, event_id, kind, json.dumps(event, ensure_ascii=False, allow_nan=False)))
         low, last = number, event_id
 
-    # The latest committed queue row *is* the cursor: no second write can get ahead
-    # of the queue. Do not hold a write lock while the network request is open.
+    # Move the cursor in the same commit as the rows; neither write can get
+    # ahead of the other. Do not lock writers during the network request.
     with db:
         db.execute('BEGIN IMMEDIATE')
         if checkpoint(db, url) != sent:
             raise ValueError('Checkpoint changed during capture; rerun from the current checkpoint')
         db.executemany('INSERT INTO queued_events VALUES (?, ?, ?, ?)', rows)
+        if rows:
+            save_checkpoint(db, url, last)
     return {'types': types, 'lastEventIdSent': sent, 'checkpoint': last, 'queued': len(rows)}
 
 
@@ -94,12 +135,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('database', type=Path, help='path to a dedicated local SQLite file')
     parser.add_argument('--types', nargs='+', choices=PUBLIC_TYPES, default=TASK_TYPES)
+    parser.add_argument('--ack-through', metavar='EVENT_ID',
+                        help='local only: delete this subscription’s queued prefix through a handled ID')
     args = parser.parse_args(argv)
     try:
         with closing(sqlite3.connect(args.database)) as db:
-            report = poll(db, args.types)
+            report = (ack_through(db, args.types, args.ack_through) if args.ack_through is not None
+                      else poll(db, args.types))
     except (OSError, sqlite3.Error, ValueError, subprocess.SubprocessError) as error:
-        print(f'No queue batch committed: {error}', file=sys.stderr)
+        print(f'No queue change committed: {error}', file=sys.stderr)
         return 1
     print(json.dumps(report, indent=2))
     return 0

@@ -8,7 +8,7 @@ from contextlib import closing
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from queue_public import TASK_TYPES, capture, poll
+from queue_public import TASK_TYPES, ack_through, capture, poll, subscription
 
 
 PUBLISHED, CLOSED = TASK_TYPES
@@ -38,6 +38,10 @@ class QueueTests(unittest.TestCase):
     def ids(self):
         with closing(sqlite3.connect(self.db_path)) as db:
             return db.execute('SELECT event_id, typeof(event_id) FROM queued_events ORDER BY rowid').fetchall()
+
+    def ack(self, event_id, types=TASK_TYPES):
+        with closing(sqlite3.connect(self.db_path)) as db:
+            return ack_through(db, types, event_id)
 
     def test_restart_uses_exact_text_and_next_complete_frame(self):
         last, following = '9007199254740993', '9007199254740999'
@@ -94,6 +98,71 @@ class QueueTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Checkpoint changed'):
                 poll(db, TASK_TYPES, get=get)
         self.assertEqual(self.ids(), [('7', 'text')])
+
+    def test_ack_to_empty_and_restart_still_sends_exact_cursor(self):
+        last, following = '9007199254740993', '9007199254740999'
+        self.poll(TASK_TYPES, frame('8') + frame('10') + frame(last), None)
+        self.assertEqual(self.ack('10')['deleted'], 2)
+        self.assertEqual(self.ids(), [(last, 'text')])
+        self.assertEqual(self.ack(last)['checkpoint'], last)
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.poll(TASK_TYPES, frame(following), last)['queued'], 1)
+        self.assertEqual(self.ids(), [(following, 'text')])
+
+    def test_ack_rejects_unknown_and_does_not_touch_other_filter(self):
+        wider = (*TASK_TYPES, SERVICE)
+        self.poll(TASK_TYPES, frame('9') + frame('31'), None)
+        self.poll(wider, frame('3', SERVICE) + frame('9'), None)
+        for invalid in ('03', '3', '10', '32'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.ack(invalid)
+        self.assertEqual(self.ack('9', TASK_TYPES[::-1])['checkpoint'], '31')
+        with self.assertRaisesRegex(ValueError, 'must be queued'):
+            self.ack('9')
+        self.assertEqual(self.ids(), [('31', 'text'), ('3', 'text'), ('9', 'text')])
+        self.poll(wider, b'', '9')
+
+    def legacy_database(self):
+        with closing(sqlite3.connect(self.db_path)) as db, db:
+            db.execute('''CREATE TABLE queued_events (
+                feed TEXT NOT NULL, event_id TEXT NOT NULL, event_type TEXT NOT NULL,
+                event_json TEXT NOT NULL, PRIMARY KEY (feed, event_id))''')
+            _, feed = subscription(TASK_TYPES)
+            db.executemany('INSERT INTO queued_events VALUES (?, ?, ?, ?)',
+                           [(feed, n, PUBLISHED, '{}') for n in ('9', '10')])
+
+    def test_legacy_database_can_ack_before_first_poll(self):
+        self.legacy_database()
+        self.assertEqual(self.ack('10')['deleted'], 2)
+        self.assertEqual(self.ids(), [])
+        self.assertEqual(self.poll(TASK_TYPES, b'', '10')['checkpoint'], '10')
+
+    def test_legacy_database_can_poll_before_first_ack(self):
+        self.legacy_database()
+        self.assertEqual(self.poll(TASK_TYPES, frame('11'), '10')['checkpoint'], '11')
+        self.assertEqual(self.ack('11')['deleted'], 3)
+        self.assertEqual(self.poll(TASK_TYPES, b'', '11')['checkpoint'], '11')
+
+    def test_failed_checkpoint_write_rolls_back_queued_rows(self):
+        self.poll(TASK_TYPES, frame('7'), None)
+        with closing(sqlite3.connect(self.db_path)) as db:
+            db.execute('''CREATE TRIGGER reject_update BEFORE UPDATE ON event_checkpoints
+                          BEGIN SELECT RAISE(ABORT, 'fixture failure'); END''')
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'fixture failure'):
+            self.poll(TASK_TYPES, frame('8'), '7')
+        self.assertEqual(self.ids(), [('7', 'text')])
+        self.poll(TASK_TYPES, b'', '7')
+
+    def test_failed_delete_rolls_back_legacy_checkpoint_and_rows(self):
+        self.legacy_database()
+        with closing(sqlite3.connect(self.db_path)) as db:
+            db.execute('''CREATE TRIGGER reject_delete BEFORE DELETE ON queued_events
+                          WHEN OLD.event_id = '10' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END''')
+        with self.assertRaisesRegex(sqlite3.IntegrityError, 'fixture failure'):
+            self.ack('10')
+        self.assertEqual(self.ids(), [('9', 'text'), ('10', 'text')])
+        with closing(sqlite3.connect(self.db_path)) as db:
+            self.assertEqual(db.execute('SELECT * FROM event_checkpoints').fetchall(), [])
 
 
 class CaptureTests(unittest.TestCase):

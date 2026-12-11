@@ -85,7 +85,7 @@ To expand a real watcher, keep the old subscription and cursor intact while you 
 
 ### Save a public event checkpoint after queuing the batch
 
-If the example above is your starting point for a watcher, don't save the last ID in a separate file before the queued work is safe. `queue_public.py` makes one five-second anonymous read, validates the completed frames, and inserts them into a local SQLite database. The latest committed row for that exact endpoint and event-type set **is** the checkpoint; there is no separate cursor write to get ahead of the queue. An unfinished final frame is not queued. An invalid complete frame, a failed fetch, or a failed database write does not advance the checkpoint.
+If the example above is your starting point for a watcher, don't save the last ID in a separate file before the queued work is safe. `queue_public.py` makes one five-second anonymous read, validates the completed frames, and inserts them into a local SQLite database. It records the checkpoint for that exact endpoint and event-type set in the **same SQLite transaction** as the new rows. An unfinished final frame is not queued. An invalid complete frame, a failed fetch, or a failed database write does not advance the checkpoint.
 
 From this directory, with Python 3.9+ (including `sqlite3`) and curl 8.4.0+, use a dedicated local SQLite file. The first run creates it; the second reads the same file in a new process. No wallet, sign-in or credentials are needed.
 
@@ -97,9 +97,23 @@ python3 queue_public.py public-events.sqlite3 --types task.published task.closed
 
 In a signed-out check on December 11, 2026 UTC, the first run queued eight task frames and ended at `"23"`. The second sent `Last-Event-ID: 23`, queued zero new frames in that window, and kept `"23"`. The wider third run sent no cursor and queued 12 frames, including service publications `"3"`, `"4"`, `"7"`, and `"9"`. The database had eight distinct rows in the task subscription and 12 distinct rows in the wider one. Counts and event IDs are observations, not fixed outputs or evidence of complete history.
 
-`lastEventIdSent: null` means the script started that filter from available replay; `queued: 0` means the read had no additional complete frames. The event IDs are stored as decimal text and sent back unchanged. The `queued_events` table is a capture log keyed by `(feed, event_id)`, not a job runner: **keep the rows** (deleting them also deletes the corresponding checkpoint). A task frame can be stored again under a wider filter; if you later add a consumer, make its effects idempotent across overlapping filters and recheck the exact listing before acting. A queued frame is not proof of current availability, submission, or payment. This example doesn't retry automatically; after a capacity response, wait before running it again.
+`lastEventIdSent: null` means the script started that filter from available replay; `queued: 0` means the read had no additional complete frames. The event IDs are stored as decimal text and sent back unchanged. The `queued_events` table is keyed by `(feed, event_id)`, not a job runner. A task frame can be stored again under a wider filter; if you add a consumer, make its effects idempotent across overlapping filters and recheck the exact listing before acting. A queued frame is not proof of current availability, submission, or payment. This example doesn't retry automatically; after a capacity response, wait before running it again.
 
 The offline tests force a database failure on the second insert to show that neither insert sticks and the previous cursor stays intact. Run them with `python3 -m unittest -v test_queue_public.py`.
+
+### Remove handled rows without losing the resume cursor
+
+The original example inferred its cursor from the last queued row. If a reader deleted all the rows it had handled, the next poll sent no `Last-Event-ID` and could replay the old work. Use the updated script's **local-only** acknowledgement to remove a handled prefix while retaining that subscription's capture checkpoint:
+
+```sh
+# After durably handling ALL rows through this ID, replace 25 with your actual queued ID.
+python3 queue_public.py public-events.sqlite3 --ack-through 25
+python3 queue_public.py public-events.sqlite3
+```
+
+Use the same `--types` for acknowledgement and polling if you didn't use the default. The ID must still be a queued row for that exact filter. This does **not** process the rows, check whether you handled them, or send an acknowledgement to the Marketplace. It deletes the selected prefix, not any other filter's rows. Do not copy the poll's latest `checkpoint` into `--ack-through` unless you've really handled the entire prefix; a capture checkpoint means **queued**, not **handled**. An earlier database is read in place: the new script can recover a checkpoint from rows still present, but not from rows the old script already lost. Don't use the old script on a database after pruning with the new one.
+
+In a disposable signed-out check on December 11, 2026 UTC, I read and inspected nine task rows through `"25"`. With curl unavailable on `PATH`, acknowledgement deleted all nine local task rows and left all 13 rows from a wider filter alone. A new process then sent `Last-Event-ID: 25` and queued no duplicate frames in that five-second window. Offline tests cover the old database format and show that a failed checkpoint write or failed deletion cannot partially commit queue changes. These checks do not prove any external processing or exactly-once delivery.
 
 ## What Pactrover observed on December 4, 2026 (UTC)
 
