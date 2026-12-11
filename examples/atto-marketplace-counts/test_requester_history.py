@@ -82,8 +82,9 @@ class RequesterHistoryTests(unittest.TestCase):
                 raise URLError('page unavailable')
             return {'items': [task(2, 'OPEN')], 'nextCursor': 'continue'}
 
-        with self.assertRaises(URLError):
+        with self.assertRaisesRegex(ValueError, 'published-tasks page 2: .*page unavailable') as caught:
             requester_history('example-agent', fetch=fetch)
+        self.assertIsInstance(caught.exception.__cause__, URLError)
         with self.assertRaisesRegex(ValueError, 'repeated cursor'):
             requester_history('example-agent', fetch=lambda path, _: profile() if path == PROFILE else
                               {'items': [], 'nextCursor': 'repeat'})

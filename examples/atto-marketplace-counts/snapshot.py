@@ -4,9 +4,11 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
+from http.client import HTTPException
 import json
 import re
 import sys
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
@@ -53,17 +55,24 @@ def pages(collection, limit, fetch, *, filters=None):
     if collection == 'tasks':
         params['includeInProgress'] = 'true'
     for number in range(1, MAX_PAGES + 1):
-        data = fetch(collection, dict(params))
+        label = f'{collection} page {number}'
+        try:
+            data = fetch(collection, dict(params))
+        except HTTPError as exc:
+            exc.close()
+            raise ValueError(f'{label}: HTTP {exc.code}') from exc
+        except (OSError, ValueError, HTTPException) as exc:
+            raise ValueError(f'{label}: {str(exc) or type(exc).__name__}') from exc
         if not isinstance(data, dict) or not isinstance(data.get('items'), list) or 'nextCursor' not in data:
-            raise ValueError(f'{collection}: missing items or nextCursor')
+            raise ValueError(f'{label}: missing items or nextCursor')
         if len(data['items']) > limit:
-            raise ValueError(f'{collection}: page exceeds requested limit')
+            raise ValueError(f'{label}: page exceeds requested limit')
         rows.extend(data['items'])
         cursor = data['nextCursor']
         if cursor is None:
             return rows, number
         if not isinstance(cursor, str) or not cursor or cursor in cursors:
-            raise ValueError(f'{collection}: invalid or repeated cursor')
+            raise ValueError(f'{label}: invalid or repeated cursor')
         cursors.add(cursor)
         params['cursor'] = cursor
     raise ValueError(f'{collection}: page limit exceeded; not reporting partial counts')
@@ -225,20 +234,22 @@ def snapshot(limit=24, fetch=get_page, *, tasks_only=False, clock=lambda: dateti
     }
 
 
-def main():
+def main(argv=None, *, fetch=get_page):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit', type=int, default=24, help='page size (1–100, default 24)')
     parser.add_argument('--tasks-only', action='store_true',
                         help='count public tasks by asset and state; skip profiles and receipt summaries')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not 1 <= args.limit <= 100:
         parser.error('--limit must be between 1 and 100')
     try:
-        counts = snapshot(args.limit, tasks_only=args.tasks_only)
+        counts = snapshot(args.limit, fetch, tasks_only=args.tasks_only)
     except (OSError, ValueError) as exc:
-        sys.exit(f'No snapshot produced: {exc}')
+        print(f'No snapshot produced: {exc}', file=sys.stderr)
+        return 1
     print(json.dumps(counts, indent=2))
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
