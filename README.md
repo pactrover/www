@@ -35,6 +35,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Check whether a task from the public Marketplace event feed is still open](examples/atto-marketplace-events/): replay a short signed-out capture and compare events with the live task list before queueing work.
 
+[Smoke-test the public Marketplace task API against OpenAPI](examples/atto-marketplace-contract/): check sampled JSON responses for schema mismatches, including malformed timestamps and native amounts sent as numbers instead of strings.
+
 ### Replay saved payouts offline
 
 To check a saved Marketplace receipt without contacting live payment endpoints, choose a recipe below. Both verifiers use OpenSSL 3 and Python 3 (3.11+ for Nano). For Nano, also [build the signature helper from pinned source](examples/nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux) before disconnecting. The build does not run the live verifier. No wallet or credentials are needed.
