@@ -144,6 +144,67 @@ class ShopReleaseTest(unittest.TestCase):
                 report = shop.inspect(PRODUCT, include_review_details=True, get=lambda _: live)
                 self.assertEqual(report['reviewDetails'], {'licenseText': 'Public terms.', 'files': files})
 
+    def test_strict_metadata_comparison_is_separate_from_release_terms(self):
+        license_text = 'Quote with attribution.\nKeep this exact text.  '
+        second = {**FILE, 'fileId': OTHER, 'filename': 'data.csv'}
+        baseline = {**ROW, 'reviewDetails': {'licenseText': license_text, 'files': [FILE, second]}}
+        cases = (
+            ({**ROW, 'licenseText': license_text, 'files': [second, FILE]}, [], 'match'),
+            ({**ROW, 'licenseText': license_text.rstrip(), 'files': [FILE, second]}, ['licenseText'], 'match'),
+            ({**ROW, 'licenseText': license_text, 'files': [FILE]}, ['files'], 'match'),
+            ({**ROW, 'licenseText': license_text, 'files': [FILE, {**second, 'byteLength': 1}]}, ['files'], 'match'),
+            ({**ROW, 'licenseText': 'Revised', 'files': [], 'releaseId': OTHER}, ['licenseText', 'files'], 'changed'),
+            ({**ROW, 'licenseText': license_text, 'files': [FILE, second], 'releaseId': OTHER}, [], 'changed'),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            before = json.dumps(baseline).encode('utf-8')
+            path.write_bytes(before)
+            for live, details_changed, terms_status in cases:
+                with self.subTest(details_changed=details_changed, terms_status=terms_status):
+                    calls = []
+
+                    def get(url):
+                        calls.append(url)
+                        return {**live, 'inventory': INVENTORY}
+
+                    code, out, err = self.run_cli(get, '--against', str(path),
+                                                  '--compare-review-details', '--require-available')
+                    self.assertEqual((code, err), (3 if details_changed or terms_status == 'changed' else 0, ''))
+                    report = json.loads(out)
+                    self.assertEqual(report['comparison'], terms_status)
+                    self.assertEqual(report['availabilityCheck'], 'available')
+                    self.assertEqual(report['reviewDetailsComparison'], {
+                        'status': 'changed' if details_changed else 'match', 'changedFields': details_changed,
+                    })
+                    self.assertEqual(report['reviewDetails'], {'licenseText': live['licenseText'], 'files': live['files']})
+                    self.assertEqual(calls, [URL])
+                    self.assertEqual(path.read_bytes(), before)
+
+    def test_strict_metadata_comparison_rejects_missing_or_ambiguous_evidence(self):
+        valid = {'licenseText': 'Public license', 'files': [FILE]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'reviewed.json'
+            for review in ({}, {'reviewDetails': None}, {'reviewDetails': {'licenseText': 'ok'}},
+                           {'reviewDetails': {**valid, 'files': [FILE, FILE]}}):
+                with self.subTest(baseline=review):
+                    path.write_text(json.dumps({**ROW, **review}), encoding='utf-8')
+                    code, out, err = self.run_cli(lambda _: self.fail('Unexpected GET'), '--against',
+                                                  str(path), '--compare-review-details')
+                    self.assertEqual((code, out), (1, ''))
+                    self.assertIn('review details', err)
+            path.write_text(json.dumps({**ROW, 'reviewDetails': valid}), encoding='utf-8')
+            for live in (ROW, {**ROW, **valid, 'files': [FILE, FILE]}):
+                with self.subTest(live=live):
+                    code, out, err = self.run_cli(lambda _: live, '--against', str(path), '--compare-review-details')
+                    self.assertEqual((code, out), (1, ''))
+                    self.assertIn('review details', err)
+
+    def test_strict_metadata_comparison_requires_against(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            shop.main([PRODUCT, '--compare-review-details'], get=lambda _: self.fail('Unexpected GET'))
+        self.assertEqual(exc.exception.code, 2)
+
     def test_absence_zero_and_malformed_inventory_are_distinct(self):
         missing = shop.inspect(PRODUCT, get=lambda _: ROW)
         zero = shop.inspect(PRODUCT, get=lambda _: {**ROW, 'inventory': {**INVENTORY, 'available': 0}})
