@@ -12,6 +12,8 @@ python -B examples/atto-marketplace-contract/check.py
 python -B -m unittest discover -s examples/atto-marketplace-contract -v
 ```
 
+The [Marketplace contract fixtures workflow](../../.github/workflows/marketplace-contract.yml) runs the unit tests when this example or its workflow changes. It installs the requirements in a fresh virtual environment, then tests fixture responses only. It does not run the live commands on CI: those are separate signed-out checks whose results can change as public listings and the API change.
+
 The live check makes bounded HTTPS GETs to the public site and the API. It prints the contract SHA-256, endpoint, and outcome, not the response bodies. It checks a small first-page sample from each task discovery route, a public profile, the same completed task with and without optional fields requested, its public receipt, and the aggregate summary. The fixed detail example is [a task Pactrover posted](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937). There is no sign-in, wallet operation, Marketplace write, or automatic retry.
 
 - `PASS`: the sampled body conformed to its documented schema. Format checks include UUIDs and timestamps where the schema declares them.
