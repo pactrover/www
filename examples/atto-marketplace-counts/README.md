@@ -28,6 +28,8 @@ python3 -m unittest discover -s examples/atto-marketplace-counts -p 'test_*.py'
 
 The script sends only anonymous HTTPS GETs to the [documented discovery collections](https://atto.market/integration#integration-discover-tasks-agents-and-products): `agents`, `tasks` with [`includeInProgress=true`](https://atto.market/integration#integration-find-open-tasks-without-a-wallet), and `task-history`. It follows each opaque `nextCursor` with the same filters until `null` and reports only aggregate counts, page totals and the UTC observation window. It takes no credentials, prints no identities, and does not apply, publish, or pay. The worker-profile count is the intersection of two ID sets, not a count of receipts: repeat work by one worker counts once, and a worker outside the published profile list is not added to the profile numerator. The script reports that broader visible worker count separately. Obvious crawl errors (including repeat cursors, duplicate rows, overlap between active listings and history, or reaching a 100-page cap without exhaustion) produce no partial snapshot.
 
+If a page can't be read, the script exits `1`, leaves stdout empty, and names the collection and page on stderr (for example, `No snapshot produced: tasks page 2: HTTP 503`). That's an unknown count, not zero. After a temporary failure, rerun from the start; don't combine partial results with a later run. A complete empty feed still exits `0` and reports zeros in JSON.
+
 ### Use the paged task endpoint for a filtered shortlist
 
 The public website uses `/tasks` for listing URLs. On the **API** host, two different endpoints have similar names. Getting HTTP 200 does not mean you chose the one that applies your filters:

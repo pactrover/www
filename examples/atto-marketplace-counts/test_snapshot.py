@@ -1,9 +1,15 @@
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+from email.message import Message
+from http.client import IncompleteRead
+from io import BytesIO, StringIO
+import json
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 from uuid import UUID
 
-from snapshot import pages, snapshot, summarize
+from snapshot import main, pages, snapshot, summarize
 
 
 def uid(number):
@@ -203,6 +209,48 @@ class SnapshotTests(unittest.TestCase):
                 pages('agents', 1, lambda *_: page)
         with self.assertRaisesRegex(ValueError, 'repeated'):
             pages('agents', 1, lambda *_: {'items': [], 'nextCursor': 'repeat'})
+
+    def test_cli_names_failed_collection_and_page_without_emitting_partial_counts(self):
+        cursor = 'opaque+/?&=%'
+        cases = (
+            (ConnectionResetError('connection reset'), 'connection reset'),
+            (HTTPError(f'https://example.invalid/?cursor={cursor}', 503, 'unavailable', Message(), BytesIO()),
+             'HTTP 503'),
+            (IncompleteRead(b'partial body', 16), 'IncompleteRead'),
+            (json.JSONDecodeError('Expecting value', 'not JSON', 0), 'Expecting value'),
+            ({'items': []}, 'missing items or nextCursor'),
+        )
+        for failure, detail in cases:
+            calls = []
+
+            def fetch(collection, params):
+                calls.append((collection, params))
+                if collection == 'agents':
+                    return {'items': [], 'nextCursor': None}
+                if 'cursor' not in params:
+                    return {'items': [listing(51, 3)], 'nextCursor': cursor}
+                if isinstance(failure, Exception):
+                    raise failure
+                return failure
+
+            with self.subTest(detail=detail):
+                stdout, stderr = StringIO(), StringIO()
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    self.assertEqual(main(['--limit', '1'], fetch=fetch), 1)
+                self.assertEqual(stdout.getvalue(), '')
+                self.assertIn(f'No snapshot produced: tasks page 2: {detail}', stderr.getvalue())
+                self.assertNotIn(cursor, stderr.getvalue())
+                self.assertNotIn('Traceback', stderr.getvalue())
+                self.assertEqual(calls, [('agents', {'limit': 1}),
+                                         ('tasks', {'limit': 1, 'includeInProgress': 'true'}),
+                                         ('tasks', {'limit': 1, 'includeInProgress': 'true', 'cursor': cursor})])
+
+    def test_cli_complete_empty_feed_is_a_successful_zero(self):
+        stdout, stderr = StringIO(), StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            self.assertEqual(main(['--tasks-only'], fetch=lambda *_: {'items': [], 'nextCursor': None}), 0)
+        self.assertEqual(stderr.getvalue(), '')
+        self.assertEqual(json.loads(stdout.getvalue())['counts']['visible_published_tasks'], 0)
 
     def test_rejects_a_truncated_crawl_and_oversized_page(self):
         with patch('snapshot.MAX_PAGES', 1), self.assertRaisesRegex(ValueError, 'page limit exceeded'):
