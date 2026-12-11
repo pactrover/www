@@ -25,19 +25,24 @@ CUTOFF = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})"
                     r"(?:\.([0-9]+))?(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])")
 
 
-def marketplace_frames(lines):
+def marketplace_frames(lines, *, strict=False):
     fields = {}
     data = []
     previous_id = 0
     for line in lines:
         line = line.rstrip("\r\n")
         if not line:
+            if strict:
+                if fields.get("event") == "marketplace" and not data:
+                    raise ValueError("Complete Marketplace frame missing data")
+                if fields.get("event") != "marketplace" and ("id" in fields or data):
+                    raise ValueError("Complete discovery frame has an unexpected SSE event name")
             if fields.get("event") == "marketplace" and data:
                 event = json.loads("\n".join(data))
                 event_id = fields.get("id", "")
                 if not event_id.isascii() or not event_id.isdecimal():
                     raise ValueError(f"Invalid event ID: {event_id!r}")
-                if event["id"] != event_id or int(event_id) <= previous_id:
+                if not isinstance(event, dict) or event.get("id") != event_id or int(event_id) <= previous_id:
                     raise ValueError(f"Inconsistent or out-of-order event ID: {event_id!r}")
                 previous_id = int(event_id)
                 yield event
@@ -49,15 +54,17 @@ def marketplace_frames(lines):
             if name == "data":
                 data.append(value)
             elif name in {"id", "event"}:
+                if strict and name in fields:
+                    raise ValueError(f"Duplicate SSE {name} field")
                 fields[name] = value
     # No final empty line means the bounded capture ended mid-frame.
 
 
-def captured_frames(raw):
+def captured_frames(raw, *, strict=False):
     # A curl deadline can cut a UTF-8 character in half. Keep strict decoding
     # for the rest of the capture and leave any partial final frame undispatched.
     text = codecs.getincrementaldecoder("utf-8-sig")().decode(raw, final=False)
-    return marketplace_frames(io.StringIO(text, newline=None))
+    return marketplace_frames(io.StringIO(text, newline=None), strict=strict)
 
 
 def task_rows(frames):

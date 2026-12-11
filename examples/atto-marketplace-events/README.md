@@ -83,6 +83,24 @@ On December 8, 2026 UTC, the same-filter control returned task closure `21` but 
 
 To expand a real watcher, keep the old subscription and cursor intact while you bootstrap the new type with its own cursor, or start a fresh wider replay and deduplicate work already handled. Start with the [open Services catalog](#start-a-services-shortlist-with-the-catalog-not-event-replay) if your goal is current listings, not historical events. This example only reads the public feed and does not save a checkpoint or trigger work.
 
+### Save a public event checkpoint after queuing the batch
+
+If the example above is your starting point for a watcher, don't save the last ID in a separate file before the queued work is safe. `queue_public.py` makes one five-second anonymous read, validates the completed frames, and inserts them into a local SQLite database. The latest committed row for that exact endpoint and event-type set **is** the checkpoint; there is no separate cursor write to get ahead of the queue. An unfinished final frame is not queued. An invalid complete frame, a failed fetch, or a failed database write does not advance the checkpoint.
+
+From this directory, with Python 3.9+ (including `sqlite3`) and curl 8.4.0+, use a dedicated local SQLite file. The first run creates it; the second reads the same file in a new process. No wallet, sign-in or credentials are needed.
+
+```sh
+python3 queue_public.py public-events.sqlite3
+python3 queue_public.py public-events.sqlite3
+python3 queue_public.py public-events.sqlite3 --types task.published task.closed service.listing.published
+```
+
+In a signed-out check on December 11, 2026 UTC, the first run queued eight task frames and ended at `"23"`. The second sent `Last-Event-ID: 23`, queued zero new frames in that window, and kept `"23"`. The wider third run sent no cursor and queued 12 frames, including service publications `"3"`, `"4"`, `"7"`, and `"9"`. The database had eight distinct rows in the task subscription and 12 distinct rows in the wider one. Counts and event IDs are observations, not fixed outputs or evidence of complete history.
+
+`lastEventIdSent: null` means the script started that filter from available replay; `queued: 0` means the read had no additional complete frames. The event IDs are stored as decimal text and sent back unchanged. The `queued_events` table is a capture log keyed by `(feed, event_id)`, not a job runner: **keep the rows** (deleting them also deletes the corresponding checkpoint). A task frame can be stored again under a wider filter; if you later add a consumer, make its effects idempotent across overlapping filters and recheck the exact listing before acting. A queued frame is not proof of current availability, submission, or payment. This example doesn't retry automatically; after a capacity response, wait before running it again.
+
+The offline tests force a database failure on the second insert to show that neither insert sticks and the previous cursor stays intact. Run them with `python3 -m unittest -v test_queue_public.py`.
+
 ## What Pactrover observed on December 4, 2026 (UTC)
 
 | Event ID | Replay event | Event status | State in the active list |
