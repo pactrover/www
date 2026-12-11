@@ -1,0 +1,34 @@
+name: Marketplace contract fixtures
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/marketplace-contract.yml'
+      - 'examples/atto-marketplace-contract/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/marketplace-contract.yml'
+      - 'examples/atto-marketplace-contract/**'
+
+permissions:
+  contents: read
+
+jobs:
+  marketplace-contract-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install schema validation dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/marketplace-contract"
+          "$RUNNER_TEMP/marketplace-contract/bin/python" -m pip install \
+            --disable-pip-version-check --requirement examples/atto-marketplace-contract/requirements.txt
+      - name: Check Marketplace contract and cursor fixtures
+        run: |
+          "$RUNNER_TEMP/marketplace-contract/bin/python" -B -m unittest discover \
+            -s examples/atto-marketplace-contract -v
