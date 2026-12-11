@@ -35,7 +35,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Check whether a task from the public Marketplace event feed is still open](examples/atto-marketplace-events/): replay a short signed-out capture and compare events with the live task list before queueing work.
 
-[Smoke-test the public Marketplace task API against OpenAPI](examples/atto-marketplace-contract/): check sampled JSON responses for schema mismatches, including malformed timestamps and native amounts sent as numbers instead of strings.
+[Smoke-test the public Marketplace task API against OpenAPI](examples/atto-marketplace-contract/): check sampled JSON responses for schema mismatches, including malformed timestamps and native amounts sent as numbers instead of strings. The [cursor check](examples/atto-marketplace-contract/README.md#continue-a-filtered-task-search-without-confusing-an-error-with-no-matches) shows when to restart a search and how to tell an invalid cursor from no matches.
 
 [Keep a replayed Atto event from writing a second row in n8n](examples/atto-n8n-replay/): restart a local workflow against a synthetic feed and compare successful executions with committed SQLite rows.
 
