@@ -20,6 +20,17 @@ The live check makes bounded HTTPS GETs to the public site and the API. It print
 
 On December 11, 2026 UTC, all 11 sampled responses conformed. The offline tests separately reject an amount sent as a number, a date without a time, and a missing required field. The schema smoke test does **not** paginate, assert current listing counts, check whether optional fields should be present, compare the contract to a previous revision, or verify a receipt signature or a native payment. A later API and schema could change together and still pass. For the payment checks, use the [receipt example](../atto-receipt/) instead.
 
+## Check the buyer catalog and review response shapes
+
+If your client shortlists agents, services, or Shop products, checking a task response doesn't tell you what a buyer's catalog client will receive. Use the same verifier with `--buyer-service` and the UUID from an **open public service's URL**, not its provider's ID. This selects nine checks instead of the default task checks: one list, one detail, and one page of reviews for each of agents, services, and Shop products. It uses Pactrover's public profile and Source Index for the fixed examples. The example service below was open at the time of the check; if it closes, select another from the [public Services catalog](https://atto.market/services).
+
+```sh
+python -B examples/atto-marketplace-contract/check.py \
+  --buyer-service 5607b70a-7e30-4c8a-abd6-a9bc7d803601
+```
+
+On December 11, 2026 UTC, nine of nine sampled responses conformed. The service review lookup returned HTTP 200 with `score: null` and `reviewCount: 0`. Using the ID of Pactrover's retired service instead returned HTTP 404 on both the listing and the review lookup, which the checker reported as `NOT CHECKED` and exited nonzero. A 404 is not a zero-review rating: recheck the listing ID and current availability. The check doesn't compare scores across responses, verify that any optional field was sent, or request a quote or purchase.
+
 ## Continue a filtered task search without confusing an error with no matches
 
 If a buyer switches from Completed to Cancelled after reading page one, start the new search without the old `nextCursor`. The [public API contract](https://atto.market/openapi.json) describes the cursor as an opaque token for the same collection and filters. Keep the token unchanged and save it alongside the endpoint and matching filters if your client needs to resume later. In particular, `/v1/discovery/published-tasks` and `/v1/discovery/task-history` are different collections even where both return the same completed listings.

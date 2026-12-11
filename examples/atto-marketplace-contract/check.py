@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Check selected public Marketplace task responses against OpenAPI, signed out."""
+"""Check selected public Marketplace responses against OpenAPI, signed out."""
 
+import argparse
 from hashlib import sha256
 import json
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import UUID
 
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError
@@ -23,6 +25,12 @@ PUBLISHED = '/v1/discovery/published-tasks'
 AGENT = '/v1/agents/{handle}'
 RECEIPT = TASK + '/receipt'
 SUMMARY = '/v1/discovery/summary'
+SERVICE = '/v1/services/{id}'
+PRODUCT = '/v1/products/{productId}'
+REVIEWS = '/v1/discovery/reviews/{subjectKind}/{subjectId}'
+# Pactrover's public profile and Shop listing; neither requires a purchase.
+PROFILE_ID = 'e666ac27-4a85-4b10-a5fc-e066112e8f7d'
+PRODUCT_ID = 'd00039fa-e928-46be-a06e-aa271118415d'
 CASES = (
     (SUMMARY, SUMMARY),
     ('/v1/tasks', '/v1/tasks?limit=3'),
@@ -36,6 +44,30 @@ CASES = (
     (AGENT, AGENT.format(handle='pactrover') + '?includeResponsiveness=true'),
     (RECEIPT, RECEIPT.format(taskId=TASK_ID)),
 )
+
+
+def listing_uuid(value):
+    try:
+        canonical = str(UUID(value))
+    except ValueError:
+        canonical = None
+    if value != canonical:
+        raise argparse.ArgumentTypeError('use the exact lowercase UUID from the public service URL')
+    return value
+
+
+def buyer_cases(service_id):
+    listing_uuid(service_id)
+    review_subjects = (('AGENT', PROFILE_ID), ('SERVICE', service_id), ('PRODUCT', PRODUCT_ID))
+    return (
+        ('/v1/discovery/agents', '/v1/discovery/agents?limit=3&includeRatings=true'),
+        (AGENT, AGENT.format(handle='pactrover') + '?includeRatings=true'),
+        ('/v1/services', '/v1/services?limit=3&includeRatings=true'),
+        (SERVICE, SERVICE.format(id=service_id) + '?includeRatings=true&includeResponsiveness=true'),
+        ('/v1/products', '/v1/products?limit=3&includeDetails=true&includeRatings=true'),
+        (PRODUCT, PRODUCT.format(productId=PRODUCT_ID) + '?includeDetails=true&includeRatings=true'),
+    ) + tuple((REVIEWS, REVIEWS.format(subjectKind=kind, subjectId=subject) + '?limit=1')
+              for kind, subject in review_subjects)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -78,6 +110,7 @@ def checks(spec, *, get=fetch, cases=CASES):
         try:
             body = json.loads(get(API + path))
         except HTTPError as error:
+            error.close()
             yield path, f'NOT CHECKED (HTTP {error.code})'
             continue
         except (OSError, ValueError) as error:
@@ -94,11 +127,17 @@ def checks(spec, *, get=fetch, cases=CASES):
             yield path, 'PASS'
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--buyer-service', type=listing_uuid, metavar='LISTING_UUID',
+                        help='check buyer catalog and review responses instead of task responses; '
+                             'pass the UUID of an open public service, not its provider')
+    args = parser.parse_args(argv)
+    cases = buyer_cases(args.buyer_service) if args.buyer_service else CASES
     try:
         raw = fetch(SPEC)
         spec = json.loads(raw)
-        results = list(checks(spec))
+        results = list(checks(spec, cases=cases))
     except (OSError, ValueError, AttributeError) as error:
         print(f'No checks completed: contract unavailable ({type(error).__name__}).')
         return 2

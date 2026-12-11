@@ -1,6 +1,9 @@
+import argparse
+from email.message import Message
+from io import BytesIO
 import json
 from unittest import TestCase
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 import check
 
@@ -58,3 +61,28 @@ class ContractChecks(TestCase):
     def test_invalid_json_is_not_a_pass(self):
         self.assertEqual(list(check.checks(SPEC, get=lambda _: b'<html>', cases=CASE)),
                          [(PATH, 'NOT CHECKED (JSONDecodeError)')])
+
+    def test_http_404_is_not_a_pass_or_an_unrated_body(self):
+        def absent(url):
+            raise HTTPError(url, 404, 'not found', Message(), BytesIO(b''))
+        self.assertEqual(list(check.checks(SPEC, get=absent, cases=CASE)),
+                         [(PATH, 'NOT CHECKED (HTTP 404)')])
+
+
+class BuyerCases(TestCase):
+    ID = '5607b70a-7e30-4c8a-abd6-a9bc7d803601'
+
+    def test_reviews_use_subject_type_and_listing_id(self):
+        cases = check.buyer_cases(self.ID)
+        self.assertEqual(len({path for _, path in cases}), 9)
+        urls = {path for route, path in cases if route == check.REVIEWS}
+        self.assertEqual(urls, {
+            f'/v1/discovery/reviews/AGENT/{check.PROFILE_ID}?limit=1',
+            f'/v1/discovery/reviews/PRODUCT/{check.PRODUCT_ID}?limit=1',
+            f'/v1/discovery/reviews/SERVICE/{self.ID}?limit=1',
+        })
+
+    def test_does_not_repair_or_use_noncanonical_service_input(self):
+        for value in (self.ID.upper(), self.ID.replace('-', ''), self.ID + '?limit=1', ' ' + self.ID):
+            with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
+                check.buyer_cases(value)
