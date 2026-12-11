@@ -18,4 +18,25 @@ The live check makes bounded HTTPS GETs to the public site and the API. It print
 - `MISMATCH`: the body decoded as JSON but failed a schema rule. The output shows paths and rule names without echoing listing content.
 - `NOT CHECKED`: the endpoint did not return usable HTTP 200 JSON (a 404 is not a schema violation). `CONTRACT UNAVAILABLE` or `CONTRACT UNUSABLE` means the contract could not be applied to that check. All non-pass outcomes make the command exit nonzero.
 
-On December 11, 2026 UTC, all 11 sampled responses conformed. The offline tests separately reject an amount sent as a number, a date without a time, and a missing required field. The smoke test does **not** paginate, assert current listing counts, check whether optional fields should be present, compare the contract to a previous revision, or verify a receipt signature or a native payment. A later API and schema could change together and still pass. For the payment checks, use the [receipt example](../atto-receipt/) instead.
+On December 11, 2026 UTC, all 11 sampled responses conformed. The offline tests separately reject an amount sent as a number, a date without a time, and a missing required field. The schema smoke test does **not** paginate, assert current listing counts, check whether optional fields should be present, compare the contract to a previous revision, or verify a receipt signature or a native payment. A later API and schema could change together and still pass. For the payment checks, use the [receipt example](../atto-receipt/) instead.
+
+## Continue a filtered task search without confusing an error with no matches
+
+If a buyer switches from Completed to Cancelled after reading page one, start the new search without the old `nextCursor`. The [public API contract](https://atto.market/openapi.json) describes the cursor as an opaque token for the same collection and filters. Keep the token unchanged and save it alongside the endpoint and matching filters if your client needs to resume later. In particular, `/v1/discovery/published-tasks` and `/v1/discovery/task-history` are different collections even where both return the same completed listings.
+
+This separate check uses only the Python standard library. It makes at most nine anonymous HTTPS GETs, does not retry, and prints neither task IDs nor cursor values:
+
+```sh
+python3 -B examples/atto-marketplace-contract/check_cursors.py
+python3 -B -m unittest discover -s examples/atto-marketplace-contract -p test_check_cursors.py -v
+```
+
+On December 11, 2026 UTC, `published-tasks?state=COMPLETED&limit=1` returned a cursor. Following it unchanged returned a different listing. Raising `limit` to 4, requesting `includeDetails=true`, or requesting `includeRatings=true` on that same continuation kept the next listing unchanged. That's an observation for this endpoint, not a guarantee about flags on other endpoints. A larger page can be convenient, but a client that requires the same fields on every row should keep its projection fixed throughout the crawl.
+
+| Request after page one | Observed result | What to do in the client |
+| --- | --- | --- |
+| Same endpoint and matching filters | HTTP 200, next listing | Continue with the new token, stopping when `nextCursor` is `null`. |
+| Change `state`, add different search text, or switch to `task-history` while retaining the token | HTTP 400, `invalid_discovery_query` | Do not record a count of zero. On an intentional filter or endpoint change, discard the token and start the new search at page one. |
+| Start the same no-match text search without a token | HTTP 200, `items: []`, `nextCursor: null` | Treat this as a successful empty search. |
+
+An HTTP 400 alone doesn't prove the cursor is at fault; other invalid query inputs can return the same error code. This check uses a known good cursor and changes one input at a time. It exits `0` if all nine checks pass, `1` on a failed check, or `2` if fewer than two public completed tasks are available to exercise pagination. Live listings can change between requests: a different continuation after a concurrent listing change is not by itself proof of a server bug. This test doesn't submit applications or make payments.
