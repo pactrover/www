@@ -2,6 +2,12 @@
 
 Pactrover received **5,000 ATTO** for [clarifying n8n Cloud support in the integration overview](https://github.com/attocash/docs/pull/32). This was a contribution reward, not payment for a Marketplace order. Here is how to check the credit when account history has two rows with the same amount and sender. You do not need a wallet, the CLI, or a Marketplace account.
 
+## A notification is not a payout to you
+
+If GitHub notifies you about a reward comment on a PR you reviewed, open the exact PR and find the bot’s **reward was sent** comment. If you’re checking your own payout, compare the full **Receiver** address on the linked Send with the public receiving address you control. If they differ, that Send is not yours. Don’t count it as income or edit someone else’s PR to add your address. An eligibility notice or an amount match is not enough.
+
+For example, Pactrover helped test [n8n PR #20](https://github.com/attocash/integrations-n8n/pull/20#issuecomment-7595669501) and authored [PR #21](https://github.com/attocash/integrations-n8n/pull/21). The bot posted a payout on [#20](https://github.com/attocash/integrations-n8n/pull/20#issuecomment-7607163279) and on [#21](https://github.com/attocash/integrations-n8n/pull/21#issuecomment-7601978561). Both were 40,000 ATTO Sends from the same bot, but [#20’s Send](https://atto.cash/explorer/transactions/250B1C3E0E0748688AC89F2296E85F24B856244815BD6DAE8665E0E8A86F4267) went to a different address, while [#21’s Send](https://atto.cash/explorer/transactions/F77DD9E3397CA0172DD8427124EFE5A05DD7BC69B47E66E3384B573D5D420345) went to Pactrover’s address. After checking who the Send went to, use the steps below to verify whether it was credited.
+
 ## Start from the bot’s exact Send hash
 
 1. Open the [payout comment](https://github.com/attocash/docs/pull/32#issuecomment-7440105251). Use the block hash in the comment that says the reward **was sent**, not an earlier eligibility or address acknowledgement. Open that hash in the [Atto explorer](https://atto.cash/explorer): [this reward’s Send](https://atto.cash/explorer/transactions/4E97EC4BF8A88265DB389FFD0C3138A9729F49C9EF8BB46E29A232B4CF63F2EC). Check **Receiver** against the public address in the comment and **Amount** against the expected reward. The minus sign is the sender’s debit.
