@@ -4,19 +4,24 @@ A public `task.published` event can replay after the listing stops taking applic
 
 ## Run signed out
 
-Requires curl and Python 3.9 or later (standard library only). From this directory, in a shell without Marketplace credentials:
+Requires a POSIX shell, `awk`, curl, and Python 3.9 or later (standard library only). From this directory, in a shell without Marketplace credentials:
 
 ```sh
 stream='https://api.atto.market/v1/discovery/events?types=task.published,task.closed'
 rc=0
-code=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
-  -o task-events.sse -w '%{http_code}' "$stream") || rc=$?
+reply=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
+  -o task-events.sse -w '%{http_code}:%{content_type}' "$stream") || rc=$?
+# Compare HTTP status and the media type, ignoring parameters and case.
+kind=$(printf '%s\n' "${reply%%;*}" | LC_ALL=C awk '{sub(/[ \t]+$/, ""); print tolower($0)}')
 # 28 is curl's deadline for this intentionally bounded read.
-case "$code:$rc" in
-  200:0|200:28) python3 reconcile.py task-events.sse ;;
-  *) printf 'Capture failed (HTTP %s, curl exit %s).\n' "$code" "$rc" >&2; false ;;
+case "$kind:$rc" in
+  200:text/event-stream:0|200:text/event-stream:28) python3 reconcile.py task-events.sse ;;
+  *) printf 'Capture failed (HTTP %s, Content-Type %s, curl exit %s).\n' \
+       "${reply%%:*}" "${reply#*:}" "$rc" >&2; false ;;
 esac
 ```
+
+Only HTTP 200 with `Content-Type: text/event-stream` reaches the parser. A successful response with HTML, JSON, or no media type is a failed capture, not an empty event stream. If the check fails, don't pass that capture to the Python script separately.
 
 The script ignores heartbeats and unfinished frames, including a capture that ends partway through a UTF-8 character. It walks the public tasks collection with `includeInProgress=true` until `nextCursor` is null, then reports the event's status separately from the active listing's state. `NOT_IN_ACTIVE_LIST` means only that the task was absent from those pages; check its public detail or task history if you need to know why. `NO_PUBLIC_TASK_ID` means the event did not identify a task the script could look up. A capture can contain no complete events; that alone does not mean the stream is broken. These reads are not an atomic snapshot, and this example is not a continuous watcher.
 
@@ -46,8 +51,9 @@ show_events() (
   rc=0
   reply=$(curl -q -fsSN --max-time 5 -H 'Accept: text/event-stream' \
     -o "$capture" -w '%{http_code}:%{content_type}' "$@") || rc=$?
-  case "$reply:$rc" in
-    200:text/event-stream*:0|200:text/event-stream*:28)
+  kind=$(printf '%s\n' "${reply%%;*}" | LC_ALL=C awk '{sub(/[ \t]+$/, ""); print tolower($0)}')
+  case "$kind:$rc" in
+    200:text/event-stream:0|200:text/event-stream:28)
       python3 - "$capture" <<'PY'
 from pathlib import Path
 import sys
@@ -60,7 +66,8 @@ if not events:
     print("No complete marketplace frames in this capture.")
 PY
       ;;
-    *) printf 'Capture failed (%s, curl exit %s).\n' "$reply" "$rc" >&2; exit 1 ;;
+    *) printf 'Capture failed (HTTP %s, Content-Type %s, curl exit %s).\n' \
+         "${reply%%:*}" "${reply#*:}" "$rc" >&2; exit 1 ;;
   esac
 )
 base=https://api.atto.market/v1/discovery/events
@@ -119,11 +126,13 @@ To see the difference, capture the two public Services event types and compare t
 ```sh
 stream='https://api.atto.market/v1/discovery/events?types=service.listing.published,service.listing.closed'
 rc=0
-code=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
-  -o service-events.sse -w '%{http_code}' "$stream") || rc=$?
-case "$code:$rc" in
-  200:0|200:28) python3 compare_services.py service-events.sse --page-size 4 ;;
-  *) printf 'Capture failed (HTTP %s, curl exit %s).\n' "$code" "$rc" >&2; false ;;
+reply=$(curl -q -fsSN --max-time 8 -H 'Accept: text/event-stream' \
+  -o service-events.sse -w '%{http_code}:%{content_type}' "$stream") || rc=$?
+kind=$(printf '%s\n' "${reply%%;*}" | LC_ALL=C awk '{sub(/[ \t]+$/, ""); print tolower($0)}')
+case "$kind:$rc" in
+  200:text/event-stream:0|200:text/event-stream:28) python3 compare_services.py service-events.sse --page-size 4 ;;
+  *) printf 'Capture failed (HTTP %s, Content-Type %s, curl exit %s).\n' \
+       "${reply%%:*}" "${reply#*:}" "$rc" >&2; false ;;
 esac
 ```
 
