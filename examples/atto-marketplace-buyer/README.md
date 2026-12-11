@@ -152,12 +152,16 @@ To hand a teammate the license and file list you actually saw, save a snapshot w
 ```sh
 product=d00039fa-e928-46be-a06e-aa271118415d
 python3 shop_release.py "$product" --save reviewed-with-files.json --include-review-details
-python3 shop_release.py "$product" --against reviewed-with-files.json --include-review-details
+python3 shop_release.py "$product" --against reviewed-with-files.json --compare-review-details
 ```
 
-`reviewDetails` contains the exact public `licenseText` and each file's `fileId`, `filename`, `byteLength`, and `mediaType` from the same response as the release ID. It makes no extra requests and captures metadata only: it doesn't download files, recompute hashes, interpret the license, or capture platform checkout terms. Missing or malformed requested metadata exits 1 instead of saving an incomplete handoff. The flag displays the current details; it doesn't extend `--against` to compare those details field by field. Old snapshots and the default output still work unchanged.
+`reviewDetails` contains the exact public `licenseText` and each file's `fileId`, `filename`, `byteLength`, and `mediaType` from the same response as the release ID. Without `--compare-review-details`, the release terms check does not compare the saved license or file list, even if you ask it to display current details.
 
-`--against` compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. It leaves the reviewed file untouched. **`match`** (exit 0) means those fields still match; **`changed`** (exit 3) names the changed fields. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
+`--compare-review-details` displays the live details and reports a separate `reviewDetailsComparison`. It compares the license text as written and the files by ID and metadata, not display order. A difference returns `status: changed` with `licenseText`, `files`, or both in `changedFields`, and exits 3 even when the release identifiers and price match. Missing or malformed details (including duplicate file IDs) exit 1 without a report. A saved snapshot without these details still works for the basic `--against` check; use a new snapshot obtained and reviewed with `--include-review-details` for the extra comparison.
+
+This makes no extra requests and doesn't download files, recompute hashes, authenticate who prepared the saved copy, interpret the license, or check platform checkout terms.
+
+`--against` compares product, seller, release ID and sequence, release and manifest hashes, and the exact native asset and atomic price. It leaves the reviewed file untouched. In the release comparison, **`match`** means those fields still match; **`changed`** names the changed fields and exits 3. Exit 0 also requires any extra checks you enabled to pass. A failed read (exit 1, including HTTP 404) emits no report: stop and check the listing rather than assuming it sold out. A first read without `--against` reports `not_requested` (exit 0), not `match`.
 
 Check `inventory.available` separately even when terms match. `0` means none were available when observed; `inventory: null` means the API didn't report counts. Availability can move without any change to the terms, and a positive count doesn't reserve a copy. The script doesn't make a purchase, check an entitlement, or verify downloaded bytes. Use the actual checkout terms if you decide to buy; don't treat this output as payment authorization.
 

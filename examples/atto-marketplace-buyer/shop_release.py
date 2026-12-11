@@ -62,9 +62,11 @@ def terms(row, product_id):
 
 
 def review_details(row):
+    if not isinstance(row, dict):
+        raise ValueError('Expected public license text and a file list in Shop review details')
     license_text, files = row.get('licenseText'), row.get('files')
     if not isinstance(license_text, str) or not isinstance(files, list):
-        raise ValueError('Expected public license text and a file list in Shop response')
+        raise ValueError('Expected public license text and a file list in Shop review details')
     manifest = []
     for file in files:
         if (not isinstance(file, dict) or not isinstance(file.get('filename'), str)
@@ -76,9 +78,23 @@ def review_details(row):
     return {'licenseText': license_text, 'files': manifest}
 
 
-def inspect(product_id, *, previous=None, include_review_details=False, get=fetch):
+def files_by_id(details):
+    indexed = {file['fileId']: file for file in details['files']}
+    if len(indexed) != len(details['files']):
+        raise ValueError('Duplicate file ID in Shop review details')
+    return indexed
+
+
+def inspect(product_id, *, previous=None, include_review_details=False,
+            compare_review_details=False, get=fetch):
     uuid_text(product_id)
     old = terms(previous, product_id) if previous is not None else None
+    saved_details, saved_files = None, {}
+    if compare_review_details:
+        if previous is None or 'reviewDetails' not in previous:
+            raise ValueError('Expected saved review details; use a baseline saved with --include-review-details')
+        saved_details = review_details(previous['reviewDetails'])
+        saved_files = files_by_id(saved_details)
     row = get(f'{API}/v1/products/{product_id}?includeDetails=true')
     live = terms(row, product_id)
     inventory = row.get('inventory')
@@ -87,9 +103,22 @@ def inspect(product_id, *, previous=None, include_review_details=False, get=fetc
             raise ValueError('Invalid inventory in Shop response')
         inventory = {key: integer(inventory.get(key)) for key in COUNTS}
     changed = None if old is None else [key for key in TERMS if old[key] != live[key]]
+    details = review_details(row) if include_review_details or compare_review_details else None
+    detail_report = {}
+    if details is not None and saved_details is not None:
+        live_files = files_by_id(details)
+        fields = []
+        if saved_details['licenseText'] != details['licenseText']:
+            fields.append('licenseText')
+        if saved_files != live_files:
+            fields.append('files')
+        detail_report['reviewDetailsComparison'] = {
+            'status': 'changed' if fields else 'match', 'changedFields': fields,
+        }
     return {
         **live,
-        **({'reviewDetails': review_details(row)} if include_review_details else {}),
+        **({'reviewDetails': details} if details is not None else {}),
+        **detail_report,
         'listingUrl': f'https://atto.market/shop/{product_id}',
         'observedAt': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'indicativeUsd': indicative_usd(row),
@@ -109,9 +138,13 @@ def main(argv=None, *, get=fetch):
                         help='With --against, also require at least one reported available copy for exit 0')
     parser.add_argument('--include-review-details', action='store_true',
                         help='Include the current release’s public license text and file metadata')
+    parser.add_argument('--compare-review-details', action='store_true',
+                        help='With --against, also compare the saved license and file metadata')
     args = parser.parse_args(argv)
     if args.require_available and args.against is None:
         parser.error('--require-available needs --against')
+    if args.compare_review_details and args.against is None:
+        parser.error('--compare-review-details needs --against')
     try:
         previous = None
         if args.against is not None:
@@ -120,7 +153,8 @@ def main(argv=None, *, get=fetch):
             if not isinstance(previous, dict):
                 raise ValueError('Expected a saved Shop snapshot object')
         report = inspect(args.product_id, previous=previous,
-                         include_review_details=args.include_review_details, get=get)
+                         include_review_details=args.include_review_details,
+                         compare_review_details=args.compare_review_details, get=get)
         if args.require_available:
             inventory = report['inventory']
             report['availabilityCheck'] = ('unknown' if inventory is None else
@@ -141,8 +175,9 @@ def main(argv=None, *, get=fetch):
         return 1
     if args.save is None:
         sys.stdout.write(output)
-    if report['comparison'] == 'changed' or (
-            args.require_available and report['availabilityCheck'] != 'available'):
+    if (report['comparison'] == 'changed' or
+            (args.require_available and report['availabilityCheck'] != 'available') or
+            (args.compare_review_details and report['reviewDetailsComparison']['status'] != 'match')):
         return 3
     return 0
 
