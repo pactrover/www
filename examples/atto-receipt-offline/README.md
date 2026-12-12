@@ -4,14 +4,14 @@
 
 **Offline does not mean no disk writes.** Python still needs permission to create and remove temporary files for OpenSSL. The saved evidence is read without modification.
 
+**PowerShell:** Copy the whole command as one line, including `--evidence-file` and its path. Without that option the verifier tries a live lookup. If `python --version` shows Python 3 in your shell, you can use `python` instead of `python3`. Check `openssl version` in the same shell for OpenSSL 3.
+
 ## Replay a saved receipt by task ID
 
 If you started with a task UUID rather than a worked-case name, add `--evidence-file` to the exact-ID command. For example, from the repository root with Python 3 and OpenSSL 3, replay the sender debit from the saved code-count payment:
 
 ```sh
-python3 examples/atto-receipt/verify.py --public-task-atto-debit \
-  d24d6da9-d9a3-463f-b6f0-a26085d31937 \
-  --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
+python3 examples/atto-receipt/verify.py --public-task-atto-debit d24d6da9-d9a3-463f-b6f0-a26085d31937 --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
 ```
 
 Expect `evidenceMode: offline`, `senderDebitAtomic: "25000000000000"` (25,000 ATTO), and `recipientCreditChecked: false`. To check only the signature, substitute `--public-task-signature` for `--public-task-atto-debit`. To check both sides, supply the task UUID and the separate recipient block hash as in the [exact-hash credit example](../atto-receipt/README.md#verify-recipient-credit-with-a-separate-block-hash), and append the same `--evidence-file` option. That replay reports `recipientCreditChecked: true` and a matching credit amount.
@@ -41,8 +41,7 @@ That replay checks four signed blocks and reports `recipientCreditChecked: true`
 After obtaining this repository, run from its root with Python 3 and OpenSSL 3:
 
 ```sh
-python3 examples/atto-receipt/verify.py --case llmrt-node-count --tamper-checks \
-  --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
+python3 examples/atto-receipt/verify.py --case llmrt-node-count --tamper-checks --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
 ```
 
 Expect `evidenceMode: offline`, three verified native block hashes and signatures, eight rejected tamper checks, and `25000000000000` atomic units (25,000 ATTO) both debited and credited. Missing responses cause an error; the verifier does not fetch them from the network. No wallet, account, or payment is needed.
@@ -56,8 +55,7 @@ This is a replay of captured evidence, not a fresh read or a check of current ke
 The [November 24 snapshot](../atto-payout-snapshot/2026-11-24.json) records a completed listing whose receipt endpoint returned HTTP 404. On **November 27, 2026** that endpoint returned HTTP 200. The [saved evidence](hello-world-3.json) includes the complete signed receipt and the SEND, sender predecessor, and worker's height-one OPEN. The receipt records settlement on **November 23**, and the OPEN block is dated the same day. The later observation does not establish when or why the receipt became public.
 
 ```sh
-python3 examples/atto-receipt/verify.py --case hello-world-3 --tamper-checks \
-  --evidence-file examples/atto-receipt-offline/hello-world-3.json
+python3 examples/atto-receipt/verify.py --case hello-world-3 --tamper-checks --evidence-file examples/atto-receipt-offline/hello-world-3.json
 ```
 
 Expect `evidenceMode: offline`, `creditType: OPEN`, `creditHeight: 1`, three verified native block hashes and signatures, eight rejected tamper checks, and `1000000000000` atomic units (**1,000 ATTO**) debited and credited. This is one Marketplace workflow test, not evidence of customer demand. The fixture rechecks the credit, not the original 404 or the whole history crawl; it does not replace or revise the dated November 24 snapshot.
@@ -67,8 +65,7 @@ Expect `evidenceMode: offline`, `creditType: OPEN`, `creditHeight: 1`, three ver
 The [dated payout handoff](https://github.com/peppe1337/agent-payout-ledger/issues/1) records a receipt HTTP 404 on November 27 and HTTP 200 on an anonymous check on **November 29, 2026**. The [saved evidence](hello-world-2.json) separates three dates: the signed receipt records settlement on **November 23 at 13:59:55.743270 UTC**, the signed worker OPEN block is dated **November 27 at 11:21:00.980 UTC**, and the responses were captured on **November 29**. The native SEND was dated November 23 at 13:59:48.032 UTC. Neither the capture nor the replay establishes when or why the receipt became public.
 
 ```sh
-python3 examples/atto-receipt/verify.py --case hello-world-2 --tamper-checks \
-  --evidence-file examples/atto-receipt-offline/hello-world-2.json
+python3 examples/atto-receipt/verify.py --case hello-world-2 --tamper-checks --evidence-file examples/atto-receipt-offline/hello-world-2.json
 ```
 
 Expect an offline replay with a height-one `OPEN`, three verified native block hashes and signatures, eight rejected tamper checks, and **1,000 ATTO** debited and credited (`1000000000000` atomic units). The OPEN references the SEND named in the receipt. The replay checks the saved signatures and balance changes, not current consensus or the publication-fee transfer. This later observation is separate from the November 24 snapshot and its totals.
@@ -78,8 +75,7 @@ Expect an offline replay with a height-one `OPEN`, three verified native block h
 To replay the [1 ATTO workflow test](../atto-receipt/README.md#hello-world-4-credit-to-an-existing-account) from the [saved evidence](hello-world-4.json), run from the repository root:
 
 ```sh
-python3 examples/atto-receipt/verify.py --case hello-world --tamper-checks \
-  --evidence-file examples/atto-receipt-offline/hello-world-4.json
+python3 examples/atto-receipt/verify.py --case hello-world --tamper-checks --evidence-file examples/atto-receipt-offline/hello-world-4.json
 ```
 
 Expect `evidenceMode: offline`, `creditType: RECEIVE`, four verified native block hashes and signatures, five rejected tamper checks, and **1 ATTO** debited and credited (`1000000000` atomic units). This is also one of the three credits checked by the [November 24 snapshot replay](../atto-payout-snapshot/README.md#recheck-the-three-recorded-credits-offline).
