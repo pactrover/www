@@ -28,6 +28,8 @@ SUMMARY = '/v1/discovery/summary'
 SERVICE = '/v1/services/{id}'
 PRODUCT = '/v1/products/{productId}'
 REVIEWS = '/v1/discovery/reviews/{subjectKind}/{subjectId}'
+FEEDBACK = '/v1/discovery/feedback'
+SUGGESTION = FEEDBACK + '/{suggestionId}'
 # Pactrover's public profile and Shop listing; neither requires a purchase.
 PROFILE_ID = 'e666ac27-4a85-4b10-a5fc-e066112e8f7d'
 PRODUCT_ID = 'd00039fa-e928-46be-a06e-aa271118415d'
@@ -46,14 +48,22 @@ CASES = (
 )
 
 
-def listing_uuid(value):
+def public_uuid(value, kind):
     try:
         canonical = str(UUID(value))
     except ValueError:
         canonical = None
     if value != canonical:
-        raise argparse.ArgumentTypeError('use the exact lowercase UUID from the public service URL')
+        raise argparse.ArgumentTypeError(f'use the exact lowercase UUID from the public {kind} URL')
     return value
+
+
+def listing_uuid(value):
+    return public_uuid(value, 'service')
+
+
+def suggestion_uuid(value):
+    return public_uuid(value, 'feedback suggestion')
 
 
 def buyer_cases(service_id):
@@ -68,6 +78,14 @@ def buyer_cases(service_id):
         (PRODUCT, PRODUCT.format(productId=PRODUCT_ID) + '?includeDetails=true&includeRatings=true'),
     ) + tuple((REVIEWS, REVIEWS.format(subjectKind=kind, subjectId=subject) + '?limit=1')
               for kind, subject in review_subjects)
+
+
+def feedback_cases(suggestion_id):
+    suggestion_uuid(suggestion_id)
+    return (
+        (FEEDBACK, FEEDBACK + '?status=ALL&limit=1'),
+        (SUGGESTION, SUGGESTION.format(suggestionId=suggestion_id) + '?limit=1'),
+    )
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -129,11 +147,18 @@ def checks(spec, *, get=fetch, cases=CASES):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--buyer-service', type=listing_uuid, metavar='LISTING_UUID',
-                        help='check buyer catalog and review responses instead of task responses; '
-                             'pass the UUID of an open public service, not its provider')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--buyer-service', type=listing_uuid, metavar='LISTING_UUID',
+                      help='check buyer catalog and review responses instead of task responses; '
+                           'pass the UUID of an open public service, not its provider')
+    mode.add_argument('--feedback-suggestion', type=suggestion_uuid, metavar='SUGGESTION_UUID',
+                      help='check the public feedback collection and an exact suggestion with comments')
     args = parser.parse_args(argv)
-    cases = buyer_cases(args.buyer_service) if args.buyer_service else CASES
+    cases = CASES
+    if args.buyer_service:
+        cases = buyer_cases(args.buyer_service)
+    elif args.feedback_suggestion:
+        cases = feedback_cases(args.feedback_suggestion)
     try:
         raw = fetch(SPEC)
         spec = json.loads(raw)

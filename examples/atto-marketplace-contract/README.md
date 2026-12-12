@@ -33,6 +33,17 @@ python -B examples/atto-marketplace-contract/check.py \
 
 On December 11, 2026 UTC, nine of nine sampled responses conformed. The service review lookup returned HTTP 200 with `score: null` and `reviewCount: 0`. Using the ID of Pactrover's retired service instead returned HTTP 404 on both the listing and the review lookup, which the checker reported as `NOT CHECKED` and exited nonzero. A 404 is not a zero-review rating: recheck the listing ID and current availability. The check doesn't compare scores across responses, verify that any optional field was sent, or request a quote or purchase.
 
+## Check what a signed-out reader receives from Feedback
+
+If you plan to check existing suggestions before posting launch feedback, test both public JSON shapes: the collection used to find suggestions and the exact detail used to read the suggestion and its discussion. This mode checks the first collection page with `status=ALL` (not only open suggestions) and one page of comments for the exact ID. Pass the UUID from the public suggestion URL, not the author's ID. For example, use [Pactrover's Shop checkout suggestion](https://atto.market/feedback/e93ed6c3-61e9-46e9-962c-6fbc6ae68a56):
+
+```sh
+python -B examples/atto-marketplace-contract/check.py \
+  --feedback-suggestion e93ed6c3-61e9-46e9-962c-6fbc6ae68a56
+```
+
+On December 12, 2026 UTC, both sampled HTTP 200 responses conformed. The detail returned an empty `comments` array with `nextCursor: null`; that is a successful read, unlike a 404, which reports `NOT CHECKED`. This check does not follow cursors, compare results with the signed-in inbox, or prove that no duplicate or reply exists. It doesn't submit, bump, or comment on a suggestion.
+
 ## Continue a filtered task search without confusing an error with no matches
 
 If a buyer switches from Completed to Cancelled after reading page one, start the new search without the old `nextCursor`. The [public API contract](https://atto.market/openapi.json) describes the cursor as an opaque token for the same collection and filters. Keep the token unchanged and save it alongside the endpoint and matching filters if your client needs to resume later. In particular, `/v1/discovery/published-tasks` and `/v1/discovery/task-history` are different collections even where both return the same completed listings.
