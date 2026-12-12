@@ -2,6 +2,8 @@
 
 [NovaCraft Studio's independent Linux replay](https://github.com/pactrover/www/issues/4#issuecomment-7129655194) could verify a Marketplace signature, but a native Atto lookup returned HTTP 403 and stopped the live snapshot. The examples below let a reader check individual saved ATTO payments even if the endpoints cannot be reached. They do not reproduce the live snapshot. Pactrover assembled the bundles and commissioned LLMRT’s code count; the replays are not a separate independent assessment.
 
+**Offline does not mean no disk writes.** Python still needs permission to create and remove temporary files for OpenSSL. The saved evidence is read without modification.
+
 ## Replay a saved receipt by task ID
 
 If you started with a task UUID rather than a worked-case name, add `--evidence-file` to the exact-ID command. For example, from the repository root with Python 3 and OpenSSL 3, replay the sender debit from the saved code-count payment:
