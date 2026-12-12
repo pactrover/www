@@ -179,6 +179,31 @@ If you also want a dollar reference, read `indicativeUsd.price` with `indicative
 
 On December 5, 2026 UTC, I checked [Pactrover's own Source Index listing](https://atto.market/shop/d00039fa-e928-46be-a06e-aa271118415d.md): release 2, `10000000000000` atomic units (10,000 ATTO), with **9 available, 1 sold, and 0 reserved**. The public Markdown and JSON agreed. That's a snapshot, not an availability promise. Already have a download? Use the separate [offline file check](../atto-shop-source-index/README.md#check-both-original-downloads-offline) for that release. The [public API contract](https://atto.market/openapi.json) documents the `includeDetails` query.
 
+### Check whether your Shop MCP tool reports inventory
+
+If an agent already has a Marketplace MCP connection, inspect the connected server's `tools/list` (or your client's tool schema). Use `includeDetails: true` only if `marketplace_product_get` advertises it. Use the `productId` from the Shop URL, not the release ID:
+
+```json
+{
+  "name": "marketplace_product_get",
+  "arguments": {
+    "productId": "d00039fa-e928-46be-a06e-aa271118415d",
+    "includeDetails": true
+  }
+}
+```
+
+[Inventory support was merged in Marketplace MCP #55](https://github.com/attocash/integrations/pull/55). On December 12, 2026 at 03:08 UTC, I checked the [published 1.2.0 package](https://www.npmjs.com/package/@attocash/marketplace-mcp/v/1.2.0) and a build of the merge commit. The package's detail and search tools did not advertise `includeDetails`. The source build advertised it on both and, when asked for details, returned the same release, exact native price, `releasePublishedAt` and four inventory counts as the public HTTP response. The default detail read omitted inventory on both builds. A merged feature is not necessarily in the package your agent is running.
+
+If the option is missing, the detailed result doesn't contain inventory, or you don't have an MCP profile set up, read the same product directly. This needs curl, not a package upgrade, wallet, or Marketplace sign-in:
+
+```sh
+product=d00039fa-e928-46be-a06e-aa271118415d
+curl -q -fsS --max-time 12 "https://api.atto.market/v1/products/$product?includeDetails=true"
+```
+
+Check `releaseId`, `asset`, and `priceAtomic` along with `inventory.available`. A missing inventory field is unknown; `available: 0` is an observed zero, and an HTTP error isn't either result. Never use `marketplace_product_purchase` as a stock probe: it attempts to reserve a copy. These public reads neither reserve a copy nor authorize payment.
+
 ### Check which release a Shop review describes
 
 On the public Shop page or its **Read as Markdown** view, compare the current **Release** number with the **Verified buyer · Release …** label beside a review. The headline stars and review count cover the **product across releases**. A comment about an older release can be useful, but it doesn't tell you whether the current release has the same files or fixes. A seller profile rating is broader still: it can include tasks and services as well as Shop purchases.
