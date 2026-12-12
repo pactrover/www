@@ -1,7 +1,7 @@
 """Offline controls for the exact-Send contribution reward check."""
 
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 import unittest
@@ -61,6 +61,73 @@ class RewardTests(unittest.TestCase):
             '12000000000000', load=records.__getitem__,
         )
         self.assertEqual((result['creditType'], result['nativeBlockHashesAndSignaturesVerified']), ('OPEN', 3))
+        opening = native.transaction(result['creditHash'], records.__getitem__)
+        row = json.dumps(opening).encode() + b'\n'
+        found = verify_credit(result['sendHash'], None, result['recipientAddress'], '12000000000000',
+                              heights=('1', '1'), load=records.__getitem__, open_history=lambda url: BytesIO(row))
+        self.assertEqual(found, dict(result, recipientHistoryFromHeight=1, recipientHistoryToHeight=1,
+                                     recipientHistoryRowsScanned=1))
+
+    def test_find_credit_stops_at_exact_reference_and_keeps_hash_checks(self):
+        tx = native.transaction(CREDIT, self.load)
+        earlier = native.transaction(tx['block']['previous'], self.load)
+        reads, streams = [], []
+
+        def load(url):
+            reads.append(url)
+            self.assertFalse(url.endswith(CREDIT), 'the candidate is already in the stream')
+            return self.load(url)
+
+        def history(url):
+            streams.append(url)
+            return BytesIO(b''.join(json.dumps(t).encode() + b'\n' for t in (earlier, tx)) + b'invalid\n')
+
+        out = StringIO()
+        with redirect_stdout(out):
+            rc = main(['--send', SEND.lower(), '--find-credit', '27', '29', '--recipient', RECIPIENT,
+                       '--amount-atomic', AMOUNT], load=load, open_history=history)
+        self.assertEqual(rc, 0)
+        report = json.loads(out.getvalue())
+        self.assertEqual(report.pop('recipientHistoryFromHeight'), 27)
+        self.assertEqual(report.pop('recipientHistoryToHeight'), 29)
+        self.assertEqual(report.pop('recipientHistoryRowsScanned'), 2)
+        self.assertEqual(report, verify_credit(SEND, CREDIT, RECIPIENT, AMOUNT, load=self.load))
+        self.assertEqual(len(reads), 3)
+        self.assertTrue(reads[-1].endswith(tx['block']['previous']))
+        key = tx['block']['publicKey'].upper()
+        self.assertEqual(streams, [f'{native.NODE}/accounts/{key}/transactions/stream?fromHeight=27&toHeight=29'])
+
+    def test_find_credit_does_not_count_other_same_amount_credit(self):
+        row = json.dumps(native.transaction(OTHER_CREDIT, self.load)).encode() + b'\n'
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            rc = main(['--send', SEND, '--find-credit', '25', '25', '--recipient', RECIPIENT,
+                       '--amount-atomic', AMOUNT], load=self.load, open_history=lambda url: BytesIO(row))
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.getvalue(), '')
+        self.assertIn('Credit not verified: no matching credit in 1 observed rows', err.getvalue())
+
+    def test_find_credit_verifies_the_streamed_signature(self):
+        tx = native.transaction(CREDIT, self.load)
+        row = json.dumps(dict(tx, signature=native.flip_hex(tx['signature']))).encode() + b'\n'
+        with self.assertRaisesRegex(ValueError, 'Ed25519 verification failed'):
+            verify_credit(SEND, None, RECIPIENT, AMOUNT, heights=('28', '28'),
+                          load=self.load, open_history=lambda url: BytesIO(row))
+
+    def test_invalid_or_ambiguous_search_fails_before_reads(self):
+        def unexpected(url):
+            self.fail(f'unexpected read to {url}')
+
+        for candidate, heights in [(CREDIT, ('1', '2')), (None, ('1', '65')), (None, ('0', '1')),
+                                   (None, ('3', '2')), (None, ('01', '2')), (None, None)]:
+            with self.subTest(candidate=candidate, heights=heights), self.assertRaises(ValueError):
+                verify_credit(SEND, candidate, RECIPIENT, AMOUNT, heights=heights,
+                              load=unexpected, open_history=unexpected)
+
+    def test_wrong_amount_does_not_start_history_search(self):
+        with self.assertRaisesRegex(ValueError, 'does not match the expected amount'):
+            verify_credit(SEND, None, RECIPIENT, '1', heights=('27', '28'), load=self.load,
+                          open_history=lambda url: self.fail(f'unexpected read to {url}'))
 
     def test_wrong_recipient_real_address(self):
         other = native.address(bytes(32))

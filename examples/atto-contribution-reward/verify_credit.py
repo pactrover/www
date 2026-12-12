@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a public ATTO Send and a candidate Open or Receive without a wallet."""
+"""Check a public ATTO Send and its Open or Receive by hash or recipient height range."""
 
 import argparse
 import base64
@@ -30,9 +30,14 @@ def recipient_key(address):
     return key
 
 
-def verify_credit(send_hash, credit_hash, recipient, expected_atomic, *, load=native.read):
+def verify_credit(send_hash, credit_hash, recipient, expected_atomic, *, heights=None,
+                  load=native.read, open_history=native.credit_history):
     source = native.hex_bytes(send_hash, 32)
-    native.hex_bytes(credit_hash, 32)
+    native.need((credit_hash is None) != (heights is None), 'supply a credit hash or a height range, not both')
+    if heights is None:
+        native.hex_bytes(credit_hash, 32)
+    else:
+        window = native.credit_window(*heights)
     key = recipient_key(recipient)
     amount = native.number(expected_atomic)
     native.need(amount > 0, 'expected a positive atomic amount')
@@ -48,7 +53,12 @@ def verify_credit(send_hash, credit_hash, recipient, expected_atomic, *, load=na
     debit = -native.delta(send, block(send['previous']))
     native.need(debit == amount, 'signed sender balance change does not match the SEND amount')
 
-    credit = block(credit_hash)
+    scan = {}
+    if heights is None:
+        credit = block(credit_hash)
+    else:
+        credit_hash, candidate, scan = native.find_credit_candidate(key, source, window, open_history)
+        credit = native.verify_block(candidate, credit_hash)
     native.need(credit['type'] in ('OPEN', 'RECEIVE'), 'expected OPEN or RECEIVE at the candidate hash')
     native.need(native.hex_bytes(credit['publicKey'], 32) == key,
                 'candidate credit is not on the expected account')
@@ -64,18 +74,23 @@ def verify_credit(send_hash, credit_hash, recipient, expected_atomic, *, load=na
         'senderDebitAtomic': str(debit), 'recipientCreditAtomic': str(credited),
         'nativeBlockHashesAndSignaturesVerified': 2 + recipient_blocks,
         'consensusIndependentlyVerified': False,
+        **scan,
     }
 
 
-def main(argv=None, *, load=native.read):
+def main(argv=None, *, load=native.read, open_history=native.credit_history):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--send', required=True, help='exact 64-digit hex hash from the public payout notice')
-    parser.add_argument('--credit', required=True, help='exact candidate Open or Receive hash, not the Send hash')
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--credit', help='exact candidate Open or Receive hash, not the Send hash')
+    mode.add_argument('--find-credit', nargs=2, metavar=('FROM_HEIGHT', 'TO_HEIGHT'),
+                      help=f'search up to {native.MAX_CREDIT_SCAN_HEIGHTS} recipient heights, inclusive')
     parser.add_argument('--recipient', required=True, help='expected public atto:// address from the payout terms')
     parser.add_argument('--amount-atomic', required=True, help='expected positive amount in indivisible ATTO units')
     args = parser.parse_args(argv)
     try:
-        report = verify_credit(args.send, args.credit, args.recipient, args.amount_atomic, load=load)
+        report = verify_credit(args.send, args.credit, args.recipient, args.amount_atomic,
+                               heights=args.find_credit, load=load, open_history=open_history)
     except (OSError, ValueError, KeyError, TypeError, OverflowError, subprocess.TimeoutExpired) as error:
         print(f'Credit not verified: {error}', file=sys.stderr)
         return 1

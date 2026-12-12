@@ -332,13 +332,16 @@ def credit_history(url):
         raise
 
 
-def public_atto_find_credit(task_id, first, last, load=read, open_history=credit_history):
+def credit_window(first, last):
     first, last = number(first), number(last)
     need(1 <= first <= last and last - first < MAX_CREDIT_SCAN_HEIGHTS,
          f'expected a positive height range of at most {MAX_CREDIT_SCAN_HEIGHTS} blocks')
-    result, milestone, send = verified_atto_debit(task_id, load)
-    recipient = hex_bytes(send['receiverPublicKey'], 32)
-    source = hex_bytes(result['sendHash'], 32)
+    return first, last
+
+
+def find_credit_candidate(recipient, source, window, open_history):
+    """Locate a candidate in a validated credit_window; the caller must verify it."""
+    first, last = window
     query = urlencode({'fromHeight': first, 'toHeight': last})
     url = f'{NODE}/accounts/{recipient.hex().upper()}/transactions/stream?{query}'
     scanned = 0
@@ -361,10 +364,19 @@ def public_atto_find_credit(task_id, first, last, load=read, open_history=credit
         raise ValueError(f'no matching credit in {scanned} observed rows (requested heights '
                          f'{first} through {last}); recipient credit not checked')
     credit_hash = block_digest(candidate['block']).hex().upper()
-    return checked_credit(result, milestone, send, credit_hash, candidate, load) | {
+    return credit_hash, candidate, {
         'recipientHistoryFromHeight': first, 'recipientHistoryToHeight': last,
         'recipientHistoryRowsScanned': scanned,
     }
+
+
+def public_atto_find_credit(task_id, first, last, load=read, open_history=credit_history):
+    window = credit_window(first, last)
+    result, milestone, send = verified_atto_debit(task_id, load)
+    recipient = hex_bytes(send['receiverPublicKey'], 32)
+    source = hex_bytes(result['sendHash'], 32)
+    credit_hash, candidate, scan = find_credit_candidate(recipient, source, window, open_history)
+    return checked_credit(result, milestone, send, credit_hash, candidate, load) | scan
 
 
 def verify_receipt(task_id, row, receipt, key):
