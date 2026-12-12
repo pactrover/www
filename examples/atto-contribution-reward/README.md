@@ -20,14 +20,26 @@ For the 5,000 ATTO reward, the PR merged on **December 3, 2026**. I added my pub
 
 ## Check the exact credit with Python and OpenSSL
 
-Use the explorer steps above to find the candidate credit; this command does not search the account. From the repository root with Python 3 and OpenSSL 3 available as `openssl`:
+Run either command from the repository root with Python 3 and OpenSSL 3 (`openssl`) on PATH. If your Python 3 launcher is `python`, replace `python3` with `python`.
+
+### If the notice gives you only the Send hash
+
+Use `--find-credit FIRST LAST` to search up to 64 consecutive **recipient** heights, including both ends. In the explorer, open the receiving account’s **Transaction history**. Choose the numbers under **Type / Height** around the payout time, lowest first, without the `#`. Don’t use the height of the bot’s Send. For example, check the [reward for integrations PR #39](https://github.com/attocash/integrations/pull/39#issuecomment-7650405144):
 
 ```sh
-python3 -B examples/atto-contribution-reward/verify_credit.py \
-  --send 4E97EC4BF8A88265DB389FFD0C3138A9729F49C9EF8BB46E29A232B4CF63F2EC \
-  --credit 9C55DFF2C4C88DC2233E23F4D8B3002239508E25C6FE6A41EA42E6891FBE11A4 \
-  --recipient atto://abn2pmx6dc2e43vi5zaatuhor4j6qioztqcdr2vgxivxtcw3vbgwsrztx5rtc \
-  --amount-atomic 5000000000000
+python3 -B examples/atto-contribution-reward/verify_credit.py --send 520B0A5E9B76486D9B9A93410BA8A56CE58F99B06B54F33C2DB167FF883AB910 --find-credit 33 38 --recipient atto://abn2pmx6dc2e43vi5zaatuhor4j6qioztqcdr2vgxivxtcw3vbgwsrztx5rtc --amount-atomic 40000000000000
+```
+
+On December 12, 2026, this found [Receive #38](https://atto.cash/explorer/transactions/39408DBD78E94B498B85F46A392E77E3057954AF9E31917825ECAF702168E9A5) for **40,000 ATTO**. The report shows `recipientHistoryRowsScanned: 6` and the full `creditHash`. Try `--find-credit 33 37` instead: the range includes two other 40,000 ATTO credits, but neither references this Send. The command exits 1 without a success report.
+
+The scan checks the Send and debit first, then stops at the first Open or Receive that references that exact Send. It verifies the matching block and balance change, not every earlier history row. A miss or timeout means **credit not verified**, not that the sender should pay again. The stream can wait for heights that don't exist yet. Use a different range if needed, or reuse the returned `creditHash` with `--credit` to skip the scan.
+
+### If you already have the credit hash
+
+For the 5,000 ATTO example above:
+
+```sh
+python3 -B examples/atto-contribution-reward/verify_credit.py --send 4E97EC4BF8A88265DB389FFD0C3138A9729F49C9EF8BB46E29A232B4CF63F2EC --credit 9C55DFF2C4C88DC2233E23F4D8B3002239508E25C6FE6A41EA42E6891FBE11A4 --recipient atto://abn2pmx6dc2e43vi5zaatuhor4j6qioztqcdr2vgxivxtcw3vbgwsrztx5rtc --amount-atomic 5000000000000
 ```
 
 The command reads up to four records from one public node and uses the [native block verifier](../atto-receipt/) to recompute the hashes and verify their Ed25519 signatures. It checks the expected recipient, the full Send reference, and the signed debit and credit in atomic units. In this example it returns Receive #28 and `recipientCreditAtomic: "5000000000000"`. Substitute the same-amount Receive #25 (`826180D12C185690B4D0850C68D0500887C3F82BC437987C1CC5760D70CCE3E6`) and it exits `1` with `candidate credit references a different SEND`. Both credits are genuine; only one answers this payout notice. For the 40,000 ATTO reward from n8n PR #21, the matching [Receive #32](https://atto.cash/explorer/transactions/9C31634CD9F27137AFFE294752256F9E341A497AC2920031CFF81AFB65E3C0D5) pairs with the #21 Send above and `--amount-atomic 40000000000000`.
