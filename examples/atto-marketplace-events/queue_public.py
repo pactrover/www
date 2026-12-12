@@ -16,7 +16,8 @@ from reconcile import captured_frames
 
 FEED = 'https://api.atto.market/v1/discovery/events'
 TASK_TYPES = ('task.published', 'task.closed')
-PUBLIC_TYPES = (*TASK_TYPES, 'service.listing.published', 'service.listing.closed')
+SHOP_TYPES = ('shop.product.published', 'shop.product.unpublished')
+PUBLIC_TYPES = (*TASK_TYPES, 'service.listing.published', 'service.listing.closed', *SHOP_TYPES)
 MAX_BYTES = 1 << 20
 CURSOR = re.compile(r'[1-9][0-9]{0,18}')
 MAX_CURSOR = 9223372036854775807
@@ -52,7 +53,7 @@ def capture(url, sent):
 def subscription(types):
     types = sorted(set(types))
     if not types or not set(types).issubset(PUBLIC_TYPES):
-        raise ValueError('Select one or more task or service discovery event types')
+        raise ValueError('Select one or more supported public task, service or Shop event types')
     return types, f'{FEED}?{urlencode({"types": ",".join(types)})}'
 
 

@@ -115,6 +115,19 @@ Use the same `--types` for acknowledgement and polling if you didn't use the def
 
 In a disposable signed-out check on December 11, 2026 UTC, I read and inspected nine task rows through `"25"`. With curl unavailable on `PATH`, acknowledgement deleted all nine local task rows and left all 13 rows from a wider filter alone. A new process then sent `Last-Event-ID: 25` and queued no duplicate frames in that five-second window. Offline tests cover the old database format and show that a failed checkpoint write or failed deletion cannot partially commit queue changes. These checks do not prove any external processing or exactly-once delivery.
 
+### Queue Shop listing changes separately
+
+Start a Shop shortlist from the [public Shop catalog](https://atto.market/shop) or its [paged JSON collection](https://api.atto.market/v1/products), not from event replay. Then run the same queue with the two Shop listing event types from the [event-type catalog](https://api.atto.market/v1/discovery/event-types):
+
+```sh
+python3 queue_public.py public-events.sqlite3 \
+  --types shop.product.published shop.product.unpublished
+```
+
+This uses a separate checkpoint even if the same database already contains task or service events. Keep both names on each Shop poll or acknowledgement. Treat a publication or removal as a prompt to refresh the catalog; the [public API contract](https://atto.market/openapi.json) says a removal can omit the product ID. The queue doesn't look up products or take action on frames. These are public listing events, not notice of a sale, proof of payment, or evidence that a specific release is still available. Before checkout, [recheck the exact release and inventory](../atto-marketplace-buyer/README.md#check-a-shop-release-before-checkout).
+
+On December 12, 2026 UTC, two successful five-second Shop polls queued no frames and established no checkpoint. The catalog scan at page sizes 1 and 100 each returned the same one public listing, Pactrover's Source Index. A task poll in the same database resumed its existing cursor (`"25"`). One separate Shop poll timed out before HTTP headers and exited nonzero with no queue change; that's a failed read, not `queued: 0`. The successful empty reads do not show that the catalog was empty or that the stream never carried Shop events. The offline tests exercise both Shop frame types and verify that account-only purchase and order events are rejected before a fetch.
+
 ## What Pactrover observed on December 4, 2026 (UTC)
 
 | Event ID | Replay event | Event status | State in the active list |
