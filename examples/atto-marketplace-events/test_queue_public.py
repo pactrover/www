@@ -8,7 +8,7 @@ from contextlib import closing
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from queue_public import TASK_TYPES, ack_through, capture, poll, subscription
+from queue_public import SHOP_TYPES, TASK_TYPES, ack_through, capture, poll, subscription
 
 
 PUBLISHED, CLOSED = TASK_TYPES
@@ -59,6 +59,26 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(self.poll(TASK_TYPES, b'', '25')['queued'], 0)
         self.assertEqual(self.poll(wider, b'', '25')['queued'], 0)
         self.assertEqual(self.ids(), [('25', 'text'), ('4', 'text'), ('25', 'text')])
+
+    def test_shop_filter_queues_publication_and_removal_without_reusing_task_cursor(self):
+        self.poll(TASK_TYPES, frame('25'), None)
+        # A notification without an entity ID can still be queued as a refresh cue.
+        removal = b'event:marketplace\nid:6\ndata:{"id":"6","type":"shop.product.unpublished"}\n\n'
+        first = self.poll(SHOP_TYPES, frame('4', 'shop.product.published') + removal, None)
+        self.assertEqual((first['queued'], first['checkpoint']), (2, '6'))
+        self.assertEqual(self.ack('6', SHOP_TYPES)['deleted'], 2)
+        self.assertEqual(self.poll(SHOP_TYPES[::-1], b'', '6')['queued'], 0)
+        self.assertEqual(self.poll(TASK_TYPES, b'', '25')['queued'], 0)
+        self.assertEqual(self.ids(), [('25', 'text')])
+
+    def test_account_shop_event_types_rejected_before_fetch(self):
+        def unexpected_fetch(*_):
+            self.fail('Private Shop event types must not be sent to the public feed')
+
+        with closing(sqlite3.connect(self.db_path)) as db:
+            for kind in ('shop.order.paid', 'shop.purchase.paid'):
+                with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, 'supported public'):
+                    poll(db, (*SHOP_TYPES, kind), get=unexpected_fetch)
 
     def test_bad_complete_frame_does_not_checkpoint_good_prefix(self):
         self.poll(TASK_TYPES, frame('7'), None)
