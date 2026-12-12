@@ -1,0 +1,3 @@
+# Keep LLMRT's original bytes, including the report's final empty line.
+REPORT.md -text whitespace=-blank-at-eof
+counts.csv.gz binary
