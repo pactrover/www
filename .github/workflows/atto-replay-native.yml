@@ -30,6 +30,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Parse the offline guide's commands in PowerShell
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Parse, never evaluate, the Markdown examples. The replay tests
+          # below pass arguments to Python directly and skip shell syntax.
+          $guide = Get-Content -Raw -Encoding utf8 examples/atto-receipt-offline/README.md
+          $blocks = [regex]::Matches($guide, '(?ms)^```sh\r?\n(.*?)\r?\n```\r?$')
+          if (!$blocks.Count) { throw 'No offline commands found' }
+          foreach ($block in $blocks) {
+            $command = $block.Groups[1].Value
+            $tokens = $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$tokens, [ref]$errors)
+            $line = ($guide.Substring(0, $block.Index) -split "`n").Count + 1
+            if ($errors.Count -or $ast.EndBlock.Statements.Count -ne 1) {
+              throw "Expected one PowerShell statement at README line ${line}: $($errors.Message)"
+            }
+            if ($tokens.Text -cnotcontains '--evidence-file') {
+              throw "Missing --evidence-file at README line $line"
+            }
+          }
+          Write-Host "Parsed $($blocks.Count) offline commands"
       # This exercises the verifier with known prerequisites, not the live
       # walkthrough or a reader's unmodified shell. The test denies Python
       # socket operations; GitHub's runner itself still has network access.
