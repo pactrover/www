@@ -45,6 +45,46 @@ class TaskCheckTests(unittest.TestCase):
         self.assertEqual(result['changedFields'], [])
         self.assertEqual(result['changes'], [])
 
+    def test_displays_full_worker_budget_without_deducting_the_fee(self):
+        row = fixture(grossAtomic='1000000001', feeAtomic='1000000')
+        row['milestones'][0]['amountAtomic'] = '1000000000'
+        row['milestones'][1]['amountAtomic'] = '1'
+        result = checked(row)
+        self.assertEqual(result['budgetDisplay'], {
+            'current': {'workerBudget': '1.000000001 ATTO', 'milestones': ['1 ATTO', '0.000000001 ATTO']},
+            'saved': None,
+        })
+        self.assertEqual(result['grossAtomic'], '1000000001')
+        self.assertEqual(result['milestones'], row['milestones'])
+
+    def test_rebuilds_both_displays_from_terms_not_cached_or_supplied_labels(self):
+        old = fixture()
+        expected = {'workerBudget': '12000 ATTO', 'milestones': ['6000 ATTO', '6000 ATTO']}
+        live = fixture(budgetDisplay={'current': 'untrusted'})
+        self.assertEqual(checked(live, old)['budgetDisplay']['saved'], expected)
+        old['budgetDisplay'] = {'current': 'stale'}
+        report = checked(live, old)
+        self.assertEqual(report['budgetDisplay'], {'current': expected, 'saved': expected})
+        self.assertEqual(report['comparison'], 'match')
+        self.assertEqual(report['changes'], [])
+
+    def test_same_atomic_digits_use_each_snapshots_own_asset(self):
+        old = fixture(grossAtomic='2')
+        for milestone in old['milestones']:
+            milestone['amountAtomic'] = '1'
+        result = checked({**old, 'asset': 'XNO'}, old)
+        self.assertEqual(result['changedFields'], ['asset'])
+        self.assertEqual(result['budgetDisplay']['saved']['workerBudget'], '0.000000002 ATTO')
+        self.assertEqual(result['budgetDisplay']['current']['workerBudget'], '0.000000000000000000000000000002 XNO')
+
+    def test_rejects_noncanonical_or_numeric_amounts_before_formatting(self):
+        for value in (1, 1.0, True, '01', '-1', '+1', '1.0', '1e3', '１', '1\n'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                row = fixture(grossAtomic='2')
+                row['milestones'][0]['amountAtomic'] = value
+                row['milestones'][1]['amountAtomic'] = '1'
+                checked(row)
+
     def test_rechecks_version_terms_and_milestone_order(self):
         baseline = fixture()
         live = deepcopy(baseline)
@@ -69,8 +109,13 @@ class TaskCheckTests(unittest.TestCase):
         live['milestones'][0]['amountAtomic'] = '49999999999999999999999999999'
         live['milestones'][1].update(amountAtomic='75000000000000000000000000001',
                                    acceptanceTerms='State the result and quote the first error')
-        changes = checked(live, baseline)['changes']
-        self.assertEqual(changes, [
+        result = checked(live, baseline)
+        self.assertEqual(result['budgetDisplay'], {
+            'saved': {'workerBudget': '0.125 XNO', 'milestones': ['0.05 XNO', '0.075 XNO']},
+            'current': {'workerBudget': '0.125 XNO', 'milestones': [
+                '0.049999999999999999999999999999 XNO', '0.075000000000000000000000000001 XNO']},
+        })
+        self.assertEqual(result['changes'], [
             {'path': ['milestones', 1, 'amountAtomic'], 'before': '50000000000000000000000000000',
              'after': '49999999999999999999999999999'},
             {'path': ['milestones', 2, 'amountAtomic'], 'before': '75000000000000000000000000000',
@@ -116,6 +161,7 @@ class TaskCheckTests(unittest.TestCase):
         del bad_milestone['milestones'][0]['acceptanceTerms']
         for row in (missing_cutoff, bad_milestone, fixture(taskId=OTHER), fixture(version=True),
                     fixture(milestones=[]), fixture(grossAtomic='12000000000001'), fixture(milestoneCount=1),
+                    fixture(asset=[]), fixture(asset='XNO '), fixture(asset='USD'),
                     fixture(state='UNKNOWN'), fixture(applicationClosesAt='2026-12-09T19:00:00')):
             with self.assertRaises(ValueError):
                 checked(row)
