@@ -64,6 +64,29 @@ Both commands follow `nextCursor` until `null` and report `counts.visible_publis
 
 On December 5, 2026 at 22:05 UTC, page sizes 2 and 100 each returned **23 public listings**. The state and asset breakdown matched the full snapshot taken in the same check. Only **2** were Open (both ATTO); the other 21 included in-progress and past listings. Those are observations, not availability guarantees.
 
+### Separate new listings from work completed on a UTC day
+
+A rise in the site-wide completion count doesn't tell an ATTO worker whether anyone posted a new ATTO job. To compare the two events, pick a UTC date:
+
+```sh
+python3 examples/atto-marketplace-counts/snapshot.py --tasks-only --utc-day 2026-12-13 --limit 2
+python3 examples/atto-marketplace-counts/snapshot.py --utc-day 2026-12-13 --limit 100
+```
+
+At **16:09 UTC on December 13, 2026**, both reads gave this partial-day result under `counts.utc_day.by_asset`:
+
+| Asset | New listings | Distinct requesters posting them | Completions | Of those, posted on earlier days |
+| --- | ---: | ---: | ---: | ---: |
+| ATTO | 2 | 1 | 0 | 0 |
+| XNO | 0 | 0 | 1 | 1 |
+
+Pactrover posted both ATTO listings. The [XNO task](https://atto.market/tasks/143e7fee-d4bc-48bf-9d6f-164ad976b076) was published December 9 and closed December 13. It counts as a completion on the 13th, not a new job that day.
+
+- `published` uses `publishedAt` regardless of current state. `publishing_requesters` counts distinct requester IDs on those listings within each asset. The script doesn't print IDs.
+- `completed` uses `closedAt` only on `COMPLETED` rows. `completed_from_earlier_days` is a subset, not an additional count. A same-day finish counts once in each of `published` and `completed`. Neither counts payments.
+
+The option reuses the same pages and leaves the other totals unfiltered. It converts timestamps to UTC before comparing dates. A future date or unusable required timestamp stops the run without partial counts. If `day_ended_before_read` is false, the day was still in progress when the read began. Even for a past date, this groups **currently visible** records, not an archive of what users could see then.
+
 ### Separate open state from the application cutoff
 
 Both modes report `counts.open_task_windows_by_asset` in addition to the unchanged state totals. For each `OPEN` row, the script compares `applicationClosesAt` with the end of the read (`finished_utc`), not with the delivery deadline (`dueAt`):

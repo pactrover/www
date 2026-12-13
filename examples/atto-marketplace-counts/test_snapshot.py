@@ -176,6 +176,88 @@ class SnapshotTests(unittest.TestCase):
                 for asset, windows in counts['open_task_windows_by_asset'].items():
                     self.assertEqual(sum(windows.values()), counts['visible_task_counts_by_asset'][asset]['OPEN'])
 
+    def test_day_separates_new_posts_from_completions_in_both_modes(self):
+        previous = '2026-12-12T23:59:59.999999Z'
+        midnight = '2026-12-12T19:00:00-05:00'
+        later = '2026-12-14T00:59:59.999999+01:00'
+        tomorrow = '2026-12-14T01:00:00+01:00'
+        active = [dict(listing(41, 5), publishedAt=midnight),
+                  dict(listing(42, 5, 'IN_PROGRESS'), publishedAt=later),
+                  dict(listing(43, 6), publishedAt=tomorrow)]
+        past = [closed(51, asset='XNO'), closed(52, requester=6), closed(53, 'CANCELLED', requester=5),
+                closed(54, 'EXPIRED'), closed(55)]
+        times = [(previous, midnight), (midnight, later), (later, later),
+                 (previous, later), (previous, tomorrow)]
+        for row, (published, end) in zip(past, times):
+            row['task'].update(publishedAt=published, closedAt=end, updatedAt=midnight)
+        feeds = {'agents': [], 'tasks': active, 'task-history': past,
+                 'published-tasks': active + [row['task'] for row in past]}
+        calls = []
+
+        def fetch(collection, params):
+            calls.append((collection, params))
+            start = int(params.get('cursor', '0'))
+            end = start + params['limit']
+            rows = feeds[collection]
+            return {'items': rows[start:end], 'nextCursor': str(end) if end < len(rows) else None}
+
+        read = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        for tasks_only in (True, False):
+            with self.subTest(tasks_only=tasks_only):
+                calls.clear()
+                baseline = snapshot(2, fetch, tasks_only=tasks_only, clock=lambda: read)
+                original_calls = calls[:]
+                calls.clear()
+                report = snapshot(2, fetch, tasks_only=tasks_only, clock=lambda: read, utc_day='2026-12-13')
+                self.assertEqual(calls, original_calls)
+                self.assertEqual(report['counts'].pop('utc_day'), {
+                    'date': '2026-12-13', 'day_ended_before_read': True,
+                    'by_asset': {
+                        'ATTO': {'published': 4, 'publishing_requesters': 2, 'completed': 1,
+                                 'completed_from_earlier_days': 0},
+                        'XNO': {'published': 0, 'publishing_requesters': 0, 'completed': 1,
+                                'completed_from_earlier_days': 1},
+                    },
+                })
+                self.assertEqual(report, baseline)
+
+    def test_current_day_is_partial_even_if_read_crosses_midnight(self):
+        start = datetime(2026, 12, 13, 23, 59, tzinfo=timezone.utc)
+        end = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        report = snapshot(fetch=lambda *_: {'items': [], 'nextCursor': None}, utc_day='2026-12-13',
+                          clock=iter((start, end)).__next__)
+        day = report['counts']['utc_day']
+        self.assertFalse(day['day_ended_before_read'])
+        self.assertTrue(all(not any(values.values()) for values in day['by_asset'].values()))
+
+    def test_bad_or_future_days_fail_before_fetch(self):
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        for day in ('2026-12-14', '2026-02-29', '20261213', '2026-W50-7', '2026-1-2', ''):
+            with self.subTest(day=day), self.assertRaisesRegex(ValueError, 'utc-day'):
+                snapshot(utc_day=day, clock=lambda: now, fetch=lambda *_: self.fail('unexpected request'))
+
+    def test_day_cli_requires_usable_evidence_without_partial_output(self):
+        start = '2020-03-01T00:00:00Z'
+        task = dict(listing(51, 3, 'COMPLETED'), publishedAt=start, closedAt=start)
+        for change in ({'publishedAt': None}, {'publishedAt': '2020-03-01T00:00:00'},
+                       {'closedAt': '2020-03-01T00:00:00+00:60'}, {'closedAt': None},
+                       {'closedAt': '2020-02-29T23:59:59Z'}, {'requesterAgentId': 'invalid'},
+                       {'closedAt': '9999-12-31T23:59:59-01:00'}, {}):
+            with self.subTest(change=change):
+                stdout, stderr = StringIO(), StringIO()
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    code = main(['--tasks-only', '--utc-day', '2020-03-01'],
+                                fetch=lambda *_: {'items': [dict(task, **change)], 'nextCursor': None})
+                if change:
+                    self.assertEqual(code, 1)
+                    self.assertEqual(stdout.getvalue(), '')
+                    self.assertIn('No snapshot produced:', stderr.getvalue())
+                else:
+                    self.assertEqual(code, 0)
+                    self.assertNotIn(uid(3), stdout.getvalue())
+                    activity = json.loads(stdout.getvalue())['counts']['utc_day']['by_asset']
+                    self.assertEqual(activity['ATTO']['completed'], 1)
+
     def test_tasks_only_rejects_duplicates_and_unknown_states_or_assets(self):
         cases = (
             ([listing(51, 3), listing(51, 3, 'CANCELLED')], 'duplicate ID'),
