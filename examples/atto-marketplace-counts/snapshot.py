@@ -3,7 +3,7 @@
 
 import argparse
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from http.client import HTTPException
 import json
 import re
@@ -21,8 +21,8 @@ ASSETS = ('ATTO', 'XNO')
 ACTIVE = ('OPEN', 'IN_PROGRESS')
 TERMINAL = ('COMPLETED', 'CANCELLED', 'EXPIRED')
 WINDOWS = ('before_cutoff', 'cutoff_reached', 'no_cutoff_listed', 'unknown_cutoff')
-CUTOFF = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
-                    r'(\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])')
+TIMESTAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}'
+                       r'(\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])')
 MAX_PAGES = 100
 MAX_PAGE_BYTES = 8 * 1024 * 1024
 
@@ -192,6 +192,39 @@ def summarize(agents, active, history):
     }
 
 
+def timestamp(value, key):
+    if isinstance(value, str) and TIMESTAMP.fullmatch(value):
+        fmt = '%Y-%m-%dT%H:%M:%S.%f%z' if '.' in value else '%Y-%m-%dT%H:%M:%S%z'
+        try:
+            return datetime.strptime(value, fmt).astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            pass
+    raise ValueError(f'{key}: expected a usable timestamp with a UTC offset')
+
+
+def daily_activity(rows, day, read_date):
+    """Group visible rows by event date, not by their position in the feed."""
+    buckets = {asset: {'published': 0, 'completed': 0, 'completed_from_earlier_days': 0}
+               for asset in ASSETS}
+    requesters = {asset: set() for asset in ASSETS}
+    for row in rows:
+        asset = row['asset']
+        published = timestamp(field(row, 'publishedAt'), 'publishedAt')
+        if published.date() == day:
+            buckets[asset]['published'] += 1
+            requesters[asset].add(id_field(row, 'requesterAgentId'))
+        if row['state'] == 'COMPLETED':
+            closed = timestamp(field(row, 'closedAt'), 'closedAt')
+            if closed < published:
+                raise ValueError('closedAt precedes publishedAt')
+            if closed.date() == day:
+                buckets[asset]['completed'] += 1
+                buckets[asset]['completed_from_earlier_days'] += published.date() < day
+    for asset in ASSETS:
+        buckets[asset]['publishing_requesters'] = len(requesters[asset])
+    return {'date': day.isoformat(), 'day_ended_before_read': day < read_date, 'by_asset': buckets}
+
+
 def open_task_windows(rows, as_of):
     counts = {asset: dict.fromkeys(WINDOWS, 0) for asset in ASSETS}
     for row in rows:
@@ -201,18 +234,26 @@ def open_task_windows(rows, as_of):
         window = 'unknown_cutoff'
         if 'applicationClosesAt' in row and cutoff is None:
             window = 'no_cutoff_listed'
-        elif isinstance(cutoff, str) and CUTOFF.fullmatch(cutoff):
-            fmt = '%Y-%m-%dT%H:%M:%S.%f%z' if '.' in cutoff else '%Y-%m-%dT%H:%M:%S%z'
+        else:
             try:
-                window = 'before_cutoff' if as_of < datetime.strptime(cutoff, fmt) else 'cutoff_reached'
+                end = timestamp(cutoff, 'applicationClosesAt')
+                window = 'before_cutoff' if as_of < end else 'cutoff_reached'
             except ValueError:
                 pass  # The state is known, but the date is not usable.
         counts[row['asset']][window] += 1
     return counts
 
 
-def snapshot(limit=24, fetch=get_page, *, tasks_only=False, clock=lambda: datetime.now(timezone.utc)):
-    start = clock().isoformat(timespec='seconds')
+def snapshot(limit=24, fetch=get_page, *, tasks_only=False, utc_day=None, clock=lambda: datetime.now(timezone.utc)):
+    start = clock().astimezone(timezone.utc)
+    day = None
+    if utc_day is not None:
+        try:
+            day = date.fromisoformat(utc_day)
+        except (TypeError, ValueError):
+            raise ValueError('--utc-day must be a calendar date in YYYY-MM-DD format') from None
+        if day.isoformat() != utc_day or day > start.date():
+            raise ValueError('--utc-day must use YYYY-MM-DD and cannot be in the future')
     collections = (PUBLISHED,) if tasks_only else COLLECTIONS
     results = {collection: pages(collection, limit, fetch) for collection in collections}
     finished = clock()
@@ -222,10 +263,15 @@ def snapshot(limit=24, fetch=get_page, *, tasks_only=False, clock=lambda: dateti
     else:
         counts = summarize(*(results[collection][0] for collection in collections))
         kind = 'anonymous_public_discovery_snapshot_not_settlement_verification'
-    counts['open_task_windows_by_asset'] = open_task_windows(results[PUBLISHED if tasks_only else 'tasks'][0], finished)
+    rows = results[PUBLISHED if tasks_only else 'tasks'][0]
+    counts['open_task_windows_by_asset'] = open_task_windows(rows, finished)
+    if day is not None:
+        if not tasks_only:
+            rows = rows + [item['task'] for item in results['task-history'][0]]
+        counts['utc_day'] = daily_activity(rows, day, start.date())
     return {
         'kind': kind,
-        'started_utc': start,
+        'started_utc': start.isoformat(timespec='seconds'),
         'finished_utc': finished.isoformat(),
         'source': BASE,
         'page_size': limit,
@@ -239,11 +285,13 @@ def main(argv=None, *, fetch=get_page):
     parser.add_argument('--limit', type=int, default=24, help='page size (1–100, default 24)')
     parser.add_argument('--tasks-only', action='store_true',
                         help='count public tasks by asset and state; skip profiles and receipt summaries')
+    parser.add_argument('--utc-day', metavar='YYYY-MM-DD',
+                        help='also count tasks published and completed on one UTC date, by asset')
     args = parser.parse_args(argv)
     if not 1 <= args.limit <= 100:
         parser.error('--limit must be between 1 and 100')
     try:
-        counts = snapshot(args.limit, fetch, tasks_only=args.tasks_only)
+        counts = snapshot(args.limit, fetch, tasks_only=args.tasks_only, utc_day=args.utc_day)
     except (OSError, ValueError) as exc:
         print(f'No snapshot produced: {exc}', file=sys.stderr)
         return 1
