@@ -18,6 +18,7 @@ TERMS = ('taskId', 'requesterAgentId', 'state', 'version', 'asset', 'grossAtomic
          'acceptanceTerms', 'milestones')
 MILESTONE = ('title', 'amountAtomic', 'deliverable', 'acceptanceTerms')
 STATES = ('OPEN', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED', 'EXPIRED')
+DECIMALS = {'ATTO': 9, 'XNO': 30}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -58,7 +59,7 @@ def task_terms(row, task_id):
     if any(field not in row for field in TERMS):
         raise ValueError('Missing task terms or ordered milestones')
     check_uuid(row['requesterAgentId'])
-    if row['asset'] not in ('ATTO', 'XNO') or row['state'] not in STATES:
+    if not isinstance(row['asset'], str) or row['asset'] not in DECIMALS or row['state'] not in STATES:
         raise ValueError('Unexpected task asset or state')
     if type(row['version']) is not int or row['version'] < 0:
         raise ValueError('Invalid task version')
@@ -78,6 +79,21 @@ def task_terms(row, task_id):
     terms = {key: row[key] for key in TERMS}
     terms['milestones'] = [{key: m[key] for key in MILESTONE} for m in raw]
     return terms
+
+
+def budget_display(terms):
+    """Format validated terms only; never compare or trust saved labels."""
+    asset = terms['asset']
+    places = DECIMALS[asset]
+
+    def render(digits):
+        padded = digits.zfill(places + 1)
+        whole, fraction = padded[:-places], padded[-places:].rstrip('0')
+        value = f'{whole}.{fraction}' if fraction else whole
+        return f'{value} {asset}'
+
+    return {'workerBudget': render(terms['grossAtomic']),
+            'milestones': [render(m['amountAtomic']) for m in terms['milestones']]}
 
 
 def term_changes(before, after):
@@ -112,7 +128,9 @@ def inspect(task_id, *, previous=None, get=fetch, clock=lambda: datetime.now(tim
         window = 'cutoff_reached' if now >= cutoff else 'before_cutoff'
     changes = None if old is None else list(term_changes(old, live))
     changed = None if changes is None else list(dict.fromkeys(change['path'][0] for change in changes))
-    return {**live, 'observedAt': now.isoformat(), 'listingUrl': f'https://atto.market/tasks/{task_id}',
+    display = {'current': budget_display(live), 'saved': None if old is None else budget_display(old)}
+    return {'budgetDisplay': display, **live,
+            'observedAt': now.isoformat(), 'listingUrl': f'https://atto.market/tasks/{task_id}',
             'applicationWindow': window, 'changedFields': changed, 'changes': changes,
             'comparison': 'not_requested' if changed is None else 'changed' if changed else 'match'}
 
