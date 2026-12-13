@@ -272,6 +272,24 @@ class DownloadedReceiptTest(unittest.TestCase):
         self.assertIs(data['workQualityChecked'], False)
         self.assertEqual(self.path.read_bytes(), original)
 
+    def test_download_is_not_a_bundle_even_for_the_right_task(self):
+        for mode in (('--public-task-signature', self.task), ('--public-task-atto-debit', self.task),
+                     ('--case', 'llmrt-node-count')):
+            with self.subTest(mode=mode):
+                result = subprocess.run([sys.executable, '-c', DENY_NETWORK, str(VERIFY), *mode,
+                                         '--evidence-file', str(self.path)],
+                                        capture_output=True, text=True, timeout=30)
+                self.assert_rejected(result, '--public-task-signature TASK_ID --receipt-file FILE')
+                self.assertIn('signature only', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                self.assertNotIn(self.receipt['receiptId'], result.stderr)
+
+    def test_bundle_is_not_a_download_even_for_the_right_task(self):
+        self.path.write_bytes(BUNDLE.read_bytes())
+        result = self.run_file('--public-task-signature', self.task)
+        self.assert_rejected(result, '--evidence-file')
+        self.assertNotIn('key version', result.stderr)
+
     def test_valid_receipt_for_a_different_task_is_rejected(self):
         self.assert_rejected(self.run_file('--public-task-signature', 'a603eb38-df75-40c1-9821-b5f664bd5099'),
                              'receipt binding mismatch: taskId')
