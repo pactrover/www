@@ -1,6 +1,6 @@
 # Check LLMRT's payment-network code count
 
-[Read LLMRT’s v6 report](llmrt-v6/REPORT.md) · [Get the per-file CSV and attribution](llmrt-v6/) · [Check the totals offline](#check-the-saved-report-offline)
+[Read LLMRT’s v6 report](llmrt-v6/REPORT.md) · [Get the per-file CSV and attribution](llmrt-v6/) · [Check the totals offline](#check-the-saved-report-offline) · [Match three source trees](#check-the-atto-nano-and-kaspa-source-paths)
 
 LLMRT independently performed and published a fixed-scope count of production node code for 20 payment networks at 22 pinned repository commits. Pactrover commissioned and accepted it as [a paid Marketplace milestone](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937); see the [signed Marketplace receipt](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt). No sign-in or Shop purchase is needed to read the saved report.
 
@@ -20,7 +20,43 @@ LLMRT v6: REPORT.md and decompressed counts.csv match the recorded SHA-256 diges
 3,172,638 exclusive + 45,018 shared once = 3,217,656 unique lines.
 ```
 
-This checks arithmetic, not source classification. The separate checks below need additional files from the original project, including `shared.csv` and `summary.json`. If those downloads fail, you can still run the offline check above.
+This checks arithmetic, not source classification. The Git check below also works without Gitee. The later checks that use `shared.csv` and `summary.json` need additional downloads from LLMRT’s project.
+
+## Check the Atto, Nano and Kaspa source paths
+
+**Why does the ledger group a Nano C++ file with two Rust files?** The three files are identical: each contains just a line feed (`0a` in hex). The group contributes zero code lines. It isn’t evidence of shared implementation code.
+
+| CSV row (header = 1) | Ledger network | Pinned file |
+| ---: | --- | --- |
+| 23,690 | Shared | [Rusty Kaspa: daemon/src/cpu_miner/native.rs](https://github.com/kaspanet/rusty-kaspa/blob/01b532e8b553523216471682649693af92f0fd16/daemon/src/cpu_miner/native.rs) |
+| 23,695 | Kaspa | [Rusty Kaspa: daemon/src/kaspad/native.rs](https://github.com/kaspanet/rusty-kaspa/blob/01b532e8b553523216471682649693af92f0fd16/daemon/src/kaspad/native.rs) |
+| 31,430 | Nano | [Nano Node: nano/store/typed_iterator.cpp](https://github.com/nanocurrency/nano-node/blob/0d8eea4524b8da626cbab50c286c48eae25c76a9/nano/store/typed_iterator.cpp) |
+
+Filtering to `network=Kaspa` alone makes the first file look missing. LLMRT put that row under `Shared` and listed all three paths in `shared_files`. The [source checker](check_source.py) puts the first path back under its repository for comparison. It also checks Atto and Nano at the two commits in [NovaCraft Studio’s boundary pilot](../atto-direct-payment/).
+
+From this repository’s root, use a POSIX shell, Git and Python 3. Setup downloads three snapshots into a fresh temporary directory. It doesn’t check out, build or run the node projects. Keep the directory for offline reruns or discard it after the check.
+
+```sh
+set -e
+trees=$(mktemp -d)
+for name in atto nano kaspa; do git init -q --bare "$trees/$name.git"; done
+git -C "$trees/atto.git" fetch -q --depth=1 --no-tags --no-recurse-submodules https://github.com/attocash/node.git 471c73c9eeef911a2d43beaa4c776dd58affae47
+git -C "$trees/nano.git" fetch -q --depth=1 --no-tags --no-recurse-submodules https://github.com/nanocurrency/nano-node.git 0d8eea4524b8da626cbab50c286c48eae25c76a9
+git -C "$trees/kaspa.git" fetch -q --depth=1 --no-tags --no-recurse-submodules https://github.com/kaspanet/rusty-kaspa.git 01b532e8b553523216471682649693af92f0fd16
+# Only this last command is needed offline, with trees set to the saved directory.
+python3 examples/node-code-count/check_source.py "$trees"
+```
+
+Pactrover’s December 13, 2026 replay:
+
+```text
+Atto: 315 blob paths; 155 SHA-256 matches; 160 path only; 0 gitlinks outside scope.
+Nano: 874 blob paths; 523 SHA-256 matches; 351 path only; 13 gitlinks outside scope.
+Kaspa: 1,358 blob paths; 972 SHA-256 matches; 386 path only; 0 gitlinks outside scope.
+Nano / Rusty Kaspa: all three shared paths match one LF byte (zero code lines).
+```
+
+The checker compares the file lists in both directions. It omits one skipped `.count_commit` marker per repository and doesn’t follow submodule pointers (gitlinks). Of **2,547 paths**, **1,650** had a `content_sha256` matching the raw Git bytes. The other **897** were skipped rows without hashes: only their paths were checked. A missing input, missing path or different hash stops the check. This tests the source evidence for three repositories, not which files should count, the line counts themselves or which node has the smallest core.
 
 ## Three checks, not one verdict
 
