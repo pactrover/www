@@ -25,9 +25,7 @@ If someone sent you the JSON from **Download receipt JSON**, or you saved it in 
 From this repository’s root with Python 3 and OpenSSL 3, try the [code-count task’s receipt download](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937#public-receipt) saved as `receipt.json`:
 
 ```sh
-python3 examples/atto-receipt/verify.py \
-  --public-task-signature d24d6da9-d9a3-463f-b6f0-a26085d31937 \
-  --receipt-file receipt.json
+python3 examples/atto-receipt/verify.py --public-task-signature d24d6da9-d9a3-463f-b6f0-a26085d31937 --receipt-file receipt.json
 ```
 
 The command reads the file unchanged and verifies its signed content against the `marketplace-live-v1` public key pinned in the script. It does not trust a key supplied by the file, fetch a new key, or follow any links. The expected task ID must match the signed task ID. Success reports `evidenceMode: offline` and `nativePaymentChecked: false`; a bad signature, a different task, or an unsupported key version exits nonzero. This checks only the Marketplace statement in those bytes, not whether it is the latest record or whether a native payment occurred. For offline payment checks you still need a [saved bundle containing the native blocks](../atto-receipt-offline/README.md#replay-a-saved-receipt-by-task-id).

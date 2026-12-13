@@ -4,7 +4,12 @@
 
 **Offline does not mean no disk writes.** Python still needs permission to create and remove temporary files for OpenSSL. The saved evidence is read without modification.
 
-**PowerShell:** Copy the whole command as one line, including `--evidence-file` and its path. Without that option the verifier tries a live lookup. If `python --version` shows Python 3 in your shell, you can use `python` instead of `python3`. Check `openssl version` in the same shell for OpenSSL 3.
+**Which JSON file do you have?**
+
+- **Download receipt JSON** from a Marketplace task: [verify the signature offline](../atto-receipt/README.md#verify-a-downloaded-receipt-without-reconnecting) with `--receipt-file`. Use the task ID from the listing, not the receipt ID in the filename. The receipt alone can't verify a native payment.
+- **A bundle of saved responses** from this guide or `--save-evidence`: use `--evidence-file`. A debit or credit check needs the corresponding blocks in that bundle.
+
+**PowerShell:** Copy each command below as one line. Keep `--evidence-file` and its path; removing them from these examples requests a live lookup. If `python --version` shows Python 3 in your shell, you can use `python` instead of `python3`. Check `openssl version` in the same shell for OpenSSL 3.
 
 ## Replay a saved receipt by task ID
 

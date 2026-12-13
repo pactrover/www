@@ -58,6 +58,10 @@ class OpenSSLUnavailable(ValueError):
     """The local verifier could not be started, so the signature was not checked."""
 
 
+class OfflineFileMismatch(ValueError):
+    """The input resembles the other offline format. Never switch modes for the caller."""
+
+
 def need(condition, message):
     if not condition:
         raise ValueError(message)
@@ -89,7 +93,12 @@ def offline_reader(path):
         payload = stream.read(MAX_JSON_BYTES + 1)
     need(len(payload) <= MAX_JSON_BYTES, 'oversized evidence bundle')
     bundle = parse(payload)
-    need(bundle['schema'] == EVIDENCE_SCHEMA, 'unknown evidence schema')
+    if (isinstance(bundle, dict) and 'schema' not in bundle
+            and {'canonicalBase64', 'signatureBase64'} <= bundle.keys()):
+        raise OfflineFileMismatch('This looks like a receipt. --evidence-file needs a saved response bundle. '
+                                  'For the signature only, use --public-task-signature TASK_ID --receipt-file FILE. '
+                                  'A payment check needs saved blocks.')
+    need(isinstance(bundle, dict) and bundle.get('schema') == EVIDENCE_SCHEMA, 'unknown evidence schema')
     responses = bundle['responses']
     need(isinstance(responses, dict), 'offline evidence responses must be an object')
 
@@ -252,6 +261,9 @@ def match_submission_record(content, ordinal, record):
 def downloaded_task_signature(task_id, path, *, submission_record=None):
     require_task_id(task_id)
     receipt = read_local_object(path, 'receipt')
+    if 'keyVersion' not in receipt and receipt.get('schema') == EVIDENCE_SCHEMA and 'responses' in receipt:
+        raise OfflineFileMismatch('This looks like a saved response bundle. Use --evidence-file instead of '
+                                  '--receipt-file to replay it.')
     need(receipt.get('keyVersion') == VERSION, 'unsupported Marketplace key version')
     key = {'version': VERSION, 'algorithm': 'Ed25519', 'publicKeyBase64': MARKETPLACE_KEY_BASE64}
     content = verify_pinned_task_signature(task_id, receipt, key)
@@ -638,7 +650,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except OpenSSLUnavailable as error:
+    except (OpenSSLUnavailable, OfflineFileMismatch) as error:
         # Worked cases do not go through the exact-ID mode's error handler.
         print(f'Task receipt not verified: {error}', file=sys.stderr)
         raise SystemExit(1) from None
