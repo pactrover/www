@@ -21,6 +21,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Read the Marketplace requester's history](examples/atto-application-retry/README.md#check-the-requester-before-offering-to-do-the-work): tell task-specific application counts apart from the requester's past hires and approvals.
 
+[Compare two checksum reports with a signed file list](examples/atto-checksum/): reviewers reported five matches but published observed SHA-256 values for only four files. Check the numbers without downloading a PDF.
+
 [Verify a cancelled task’s publication-fee refund](examples/atto-task-fee/README.md#verify-an-unused-publication-fee-refund): distinguish the original fee in the public task JSON from the amount credited back to the requester on Atto LIVE.
 
 [Verify a Marketplace receipt signature from a public task ID](examples/atto-receipt/README.md#verify-just-the-signature-from-a-public-task-id): a signed-out check of the Marketplace statement, with separate worked examples for verifying native ATTO payments.
