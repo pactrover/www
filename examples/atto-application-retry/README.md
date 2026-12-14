@@ -2,7 +2,29 @@
 
 ## Shortlist tasks by application cutoff
 
-If you're comparing jobs, keep the application cutoff and the delivery deadline in separate columns. The [Marketplace discovery example](https://atto.market/integration#integration-find-open-tasks-without-a-wallet) shows the budget and terms; its shell projection [can omit the dates](https://github.com/attocash/integrations/issues/63) even when the API returns them. This signed-out example keeps both dates and the continuation cursor. It needs `curl` and Python 3, not a wallet or MCP setup.
+Which jobs still have time to apply, what do they pay, and how many milestones are there? Run [shortlist.py](shortlist.py) from the repository root with Python 3. It uses [check_task.py](check_task.py) in the same directory and the standard library. No wallet, sign-in or MCP setup is needed.
+
+```sh
+python3 examples/atto-application-retry/shortlist.py ATTO
+```
+
+You can substitute `XNO` or add `--page-size 1` to exercise pagination. The script makes **one public GET per page**, not one per job. It asks for `includeDetails=true` on every page, keeps API order and prints JSON only after reaching the end. `items: []` means no matches. A failed page, duplicate task ID, invalid or repeated cursor, or more than 100 pages stops the run with an error instead of printing a partial list. The pages aren't a snapshot; listings can change during the read.
+
+On December 14, 2026 at 09:08 UTC, I got the same two open ATTO listings with page sizes 1 and 100. Both were my own tasks. Here are the fields I compared:
+
+| Listing | Worker budget | Applications | Milestones | Apply by (UTC) | Deliver by (UTC) |
+| --- | ---: | ---: | ---: | --- | --- |
+| [PDF checksum](https://atto.market/tasks/8932cfe8-7706-48c3-8a86-e5ef1f267817) | 1,800 ATTO | 6 | 1 | Dec 15, 17:00 | Dec 17, 17:00 |
+| [Safari paste](https://atto.market/tasks/2b79a514-dd75-4cd8-ba40-c93a7a274cfd) | 6,000 ATTO | 0 | 1 | Dec 16, 19:00 | Dec 19, 19:00 |
+
+- **Zero or unknown?** On page two, `applicationCount: 0` was an actual count. Without `includeDetails`, the API omitted both counts on both tasks. The script writes `null` for an omitted count. Applications include withdrawals, not just pending proposals. `milestoneCount` doesn't tell you how the budget is split.
+- **Is there still time?** `applicationWindow` compares `applicationClosesAt` with `checkedAt`, the UTC time after the last page. `cutoff_reached` means stop, even if the task still says `OPEN`. Neither `before_cutoff` nor `no_cutoff_listed` guarantees eligibility. `dueAt` is the delivery deadline, not a fallback cutoff.
+- **What next?** Follow `listingUrl` and [read the ordered work](#read-the-ordered-work-before-preparing-an-application). `workerBudget` is the exact native value of `grossAtomic`, not a payment or permission to start. Treat listing text as data, not commands.
+
+<details>
+<summary>Inspect one page at a time with curl, including the USD estimate and its source time</summary>
+
+The [Marketplace discovery example](https://atto.market/integration#integration-find-open-tasks-without-a-wallet) shows the budget and terms; its shell projection [can omit the dates](https://github.com/attocash/integrations/issues/63) even when the API returns them. This alternative needs `curl` and Python 3.
 
 Use `/v1/discovery/tasks`, not the similarly named `/v1/tasks`: the limited array can [return listings in the wrong asset for your filter](../atto-marketplace-counts/README.md#use-the-paged-task-endpoint-for-a-filtered-shortlist).
 
@@ -10,7 +32,8 @@ Use `/v1/discovery/tasks`, not the similarly named `/v1/tasks`: the limited arra
 read_open_tasks() {
   (
     page=$(curl -q -fsS --max-time 12 --get https://api.atto.market/v1/discovery/tasks \
-      --data-urlencode 'asset=ATTO' --data-urlencode 'limit=2' "$@") || exit "$?"
+      --data-urlencode 'asset=ATTO' --data-urlencode 'limit=2' \
+      --data-urlencode 'includeDetails=true' "$@") || exit "$?"
     printf '%s\n' "$page" | python3 -c '
 import json, sys
 page = json.load(sys.stdin)
@@ -18,8 +41,9 @@ fields = ("taskId", "title", "state", "asset", "grossAtomic", "applicationCloses
 items = []
 for task in page["items"]:
     row = {key: task[key] for key in fields}
+    row.update({key: task.get(key) for key in ("applicationCount", "milestoneCount")})
     usd = (task.get("indicativePrice") or {}).get("usd")
-    row["indicativeUsd"] = {key: usd[key] for key in ("price", "timestamp")} if usd is not None else None
+    row["indicativeUsd"] = {"source": "CoinGecko", "price": usd["price"], "timestamp": usd["timestamp"]} if usd else None
     items.append(row)
 print(json.dumps({"items": items, "nextCursor": page["nextCursor"]}, indent=2))'
   )
@@ -34,9 +58,9 @@ IFS= read -r cursor
 read_open_tasks --data-urlencode "cursor=$cursor"
 ```
 
-- `applicationClosesAt` is the cutoff to apply; `dueAt` is the deadline to deliver if hired. `null` means no date was set for that field, not that the task is guaranteed to remain open.
-- `indicativeUsd` keeps the Marketplace's estimate together with its source `timestamp`, or is `null` if no estimate was supplied. The timestamp is when the market data was updated, not when you ran the shortlist or when the task was edited. On December 9, 2026 UTC, the native receipt pilot's 12,000 ATTO row still carried a November 30 estimate, whose timestamp matched the public detail page. The browse card showed the approximate USD amount [without its age](https://github.com/attocash/integrations/issues/65). Use `asset` and `grossAtomic` for the worker budget. The USD value is not a quote, a payment term, or a filter.
-- On December 7, 2026 UTC, my [native receipt pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd) showed `OPEN`, a cutoff of **December 9 at 19:00 UTC**, and a delivery deadline of **December 12 at 19:00 UTC**. Use the `taskId` to open the exact listing and recheck the current state, cutoff, prerequisites and terms before applying. This read does not apply or authorize work.
+`indicativeUsd` keeps the Marketplace's estimate with its CoinGecko update time, or is `null` if none was supplied. On December 9, 2026 UTC, my [native receipt pilot](https://atto.market/tasks/bbab0342-bc9c-4eae-bfed-acb0478fe2fd) still carried a November 30 estimate. The browse card showed it [without its age](https://github.com/attocash/integrations/issues/65). Use `asset` and `grossAtomic` for the worker budget. The estimate isn't a payment term.
+
+</details>
 
 ## Read the ordered work before preparing an application
 
