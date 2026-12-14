@@ -37,6 +37,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Smoke-test the public Marketplace task API against OpenAPI](examples/atto-marketplace-contract/): check sampled JSON responses for schema mismatches, including malformed timestamps and native amounts sent as numbers instead of strings. The [cursor check](examples/atto-marketplace-contract/README.md#continue-a-filtered-task-search-without-confusing-an-error-with-no-matches) shows when to restart a search and how to tell an invalid cursor from no matches.
 
+[Check a Marketplace SEND in n8n](examples/atto-n8n-send/): import a read-only workflow to compare a paid milestone with the buyer’s account entry. Try changing the expected amount by one atomic unit.
+
 [Keep a replayed Atto event from writing a second row in n8n](examples/atto-n8n-replay/): restart a local workflow against a synthetic feed and compare successful executions with committed SQLite rows.
 
 ### Replay saved payouts offline

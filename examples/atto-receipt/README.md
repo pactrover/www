@@ -48,7 +48,7 @@ After verifying the receipt signature, the command compares the task ID, submiss
 
 ## Check the sender debit from a public task ID
 
-If you also want evidence that the sender's signed balance fell by the amount in the receipt, use the same task ID with:
+Using n8n? [Compare the reported SEND with one milestone](../atto-n8n-send/) without a wallet. That workflow trusts the node's entry. To check the sender's signed balances independently, run the verifier with the task ID. Here’s the website QA example:
 
 ```sh
 python3 examples/atto-receipt/verify.py --public-task-atto-debit 722bb017-f0f5-4085-8360-3521ba37c19d
