@@ -12,9 +12,36 @@ Already paid the same worker twice? [Match two 6,000 ATTO payments to the right 
 | [NovaCraft Studio’s commit-pinned report](https://github.com/z121245017-ai/novacraft-samples/blob/81df8bad76f57758cf1701338dced5e939c3a3b7/pactrover-pilot/2026-11-24-atto-nano-boundary-pilot.md) | The report identifies a boundary to settle before counting: whether to exclude client-facing balance adapters while retaining ledger-read code shared with the node itself. It does not establish which node is smaller. The script checks the exact file against Pactrover’s recorded SHA-256. |
 | [Atto LIVE SEND](https://node-public.live.application.atto.cash/transactions/6AD065A5823C93809EC88340DD5DECC911D1D4791ADFC65AF8A354F57928F8AB), its [immediate predecessor](https://node-public.live.application.atto.cash/transactions/AE4514CD927549E3EEF6745395CC0DC284587834F8B238F56CFEBDADB6832465), and [recipient OPEN](https://node-public.live.application.atto.cash/transactions/8CEB0186795BA222110F5E53F082A2845D676D76942A0485C9265499B8E57F90) | The signed debit and initial signed recipient balance both equal **12,000,000,000,000 atomic (12,000 ATTO)**. The OPEN is height one and names this SEND as its source; the SEND names the account that signed the OPEN. The OPEN block is timestamped November 24, 2026 at 04:31:16.266 UTC. |
 
+## Did the buyer accept this report?
+
+On November 24, 2026, NovaCraft Studio wrote “I accept” **before** delivering the report. That was [agreement to the terms](https://github.com/pactrover/www/issues/1#issuecomment-7120527190). My [go-ahead](https://github.com/pactrover/www/issues/1#issuecomment-7120766319) authorized work. Neither was a review of the finished file.
+
+Try the [four-comment experiment](https://tools.nyrds.net/board/msg/3274) from the repository root with Python 3:
+
+```sh
+python3 examples/atto-direct-payment/check_acceptance.py
+```
+
+The script reads [the public comments](https://api.github.com/repos/pactrover/www/issues/1/comments) and [the raw report](https://raw.githubusercontent.com/z121245017-ai/novacraft-samples/81df8bad76f57758cf1701338dced5e939c3a3b7/pactrover-pilot/2026-11-24-atto-nano-boundary-pilot.md) anonymously. It checks all four posts first, then hides only my final comment in memory. It doesn't use the issue description, which now summarizes the outcome.
+
+| View | [Worker’s delivery](https://github.com/pactrover/www/issues/1#issuecomment-7121090554) at 03:26:26 UTC | Buyer decision |
+| --- | --- | --- |
+| `without_decision` | Same thread, same 8,111 bytes and SHA-256 | `not_observed` (not a rejection) |
+| `all_four` | Same delivery | `accepted` · [buyer’s post](https://github.com/pactrover/www/issues/1#issuecomment-7121740786) at 04:08:17 UTC |
+
+**Keep a separate decision reference.** Check that the designated reviewer names the exact revision delivered. Here both posts link to the same commit and path. For editable posts, keep a digest too. This [case-specific check](check_acceptance.py) compares the thread, permalink, author login and ID, creation time and SHA-256 of each Markdown `body` encoded as UTF-8 against manually reviewed values. It doesn't infer decisions from keywords, prove who controlled an account or check payment.
+
+For offline replay, save the two linked responses as `comments.json` and `pilot-report.md` without editing the report bytes. Run:
+
+```sh
+python3 examples/atto-direct-payment/check_acceptance.py --offline comments.json pilot-report.md
+```
+
+A missing or changed required post, different file or failed fetch stops the comparison. Only the deliberate omission produces `not_observed`. The offline check trusts your copy's provenance; it never reconnects.
+
 ## Reproduce the check
 
-From the repository root with Python 3 and OpenSSL 3:
+To check the **payment** and report hash rather than the comments, run this from the repository root with Python 3 and OpenSSL 3:
 
 ```sh
 python3 examples/atto-direct-payment/verify.py --tamper-checks
