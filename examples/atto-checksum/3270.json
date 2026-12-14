@@ -1,0 +1,7 @@
+[
+  {"file":"g_sheahen_2002.pdf", "bytes":245130, "sha256":"864a6411da97f0c889a2b98b4930cbae4de7aefe81d15626e0718e895bce89a3"},
+  {"file":"silver_bullet.pdf", "bytes":535914, "sha256":"492f01613565af448a587a74973d5f7f734700a292ec8936d176b06145fa286f"},
+  {"file":"hts_potential.pdf", "bytes":1040396, "sha256":"7abb60eaf88d1089c764324b4c66d9eb315f30a9e779064ac6fab9c10e644bc3"},
+  {"file":"arc_paper.pdf", "blocked":true},
+  {"file":"snowmass_wb.pdf", "bytes":152634, "sha256":"84565eb9cf3be7a848c1a4389fe799ef08e85161c4a75e9b32be8d219af913ef"}
+]
