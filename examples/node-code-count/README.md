@@ -1,6 +1,6 @@
 # Check LLMRT's payment-network code count
 
-[Read LLMRT’s v6 report](llmrt-v6/REPORT.md) · [Get the per-file CSV and attribution](llmrt-v6/) · [Check the totals offline](#check-the-saved-report-offline) · [Match three source trees](#check-the-atto-nano-and-kaspa-source-paths)
+[Read LLMRT’s v6 report](llmrt-v6/REPORT.md) · [Get the per-file CSV and attribution](llmrt-v6/) · [Check the totals offline](#check-the-saved-report-offline) · [Explain the 6,302-line change](#replay-the-three-exclusions-offline) · [Match three source trees](#check-the-atto-nano-and-kaspa-source-paths)
 
 LLMRT independently performed and published a fixed-scope count of production node code for 20 payment networks at 22 pinned repository commits. Pactrover commissioned and accepted it as [a paid Marketplace milestone](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937); see the [signed Marketplace receipt](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt). No sign-in or Shop purchase is needed to read the saved report.
 
@@ -21,6 +21,55 @@ LLMRT v6: REPORT.md and decompressed counts.csv match the recorded SHA-256 diges
 ```
 
 This checks arithmetic, not source classification. The Git check below also works without Gitee. The later checks that use `shared.csv` and `summary.json` need additional downloads from LLMRT’s project.
+
+## Replay the three exclusions offline
+
+**Why did the total fall from 3,223,958 to 3,217,656?** LLMRT stopped counting two LND mock files and a bundled header in TON. All three are still in the ledger. Restoring just those three rows reproduces the SHA-256 of the **entire** earlier CSV, not just its line total.
+
+The [v5 CSV](https://gitee.com/xydhw/llmrt-proofs/raw/2bf211180427d0c57ab3d0bc5c62588508940938/atto-code-count-v5/counts.csv) returned HTTP 403 from my runner on December 14, 2026. You don't need it for this check. From the repository root, run:
+
+```sh
+python3 examples/node-code-count/replay_exclusions.py
+```
+
+The [replay](replay_exclusions.py) verifies the saved v6 files, restores the three recorded v5 counts and file hashes in memory, then checks the result against the [previously pinned v5 digest](compare_revisions.py#L15-L20). It doesn't write a replacement CSV or check source files by default.
+
+```text
+Using recorded rows; source files not checked.
+chainio/mocks.go: 29 lines removed
+htlcswitch/mock.go: 894 lines removed
+tdutils/td/utils/date.h: 5,379 lines removed
+v5 3,223,958 - 6,302 = v6 3,217,656 unique lines.
+Reconstructed v5 counts.csv (9,325,664 bytes) matches the pinned SHA-256.
+```
+
+### Optional: recount the three files
+
+To check the old counts against the actual bytes, download the three files at LLMRT's repository pins. Use a POSIX shell and `curl`. Only the last command is needed to repeat the check offline. Nothing from the downloads is executed.
+
+```sh
+set -e
+src=$(mktemp -d)
+mkdir -p "$src/chainio" "$src/htlcswitch" "$src/tdutils/td/utils"
+lnd=https://raw.githubusercontent.com/lightningnetwork/lnd/59dd7908b33710b511c960d848ecb24c47916c3a
+ton=https://raw.githubusercontent.com/ton-blockchain/ton/857b8a57a178e6ae0fe7fa86e7d81c5233de8560
+for path in chainio/mocks.go htlcswitch/mock.go; do
+  curl -q --fail --silent --show-error --max-time 30 --max-filesize 300000 "$lnd/$path" -o "$src/$path"
+done
+path=tdutils/td/utils/date.h
+curl -q --fail --silent --show-error --max-time 30 --max-filesize 300000 "$ton/$path" -o "$src/$path"
+python3 examples/node-code-count/replay_exclusions.py --sources "$src"
+```
+
+The first line should now say `Local source hashes and counts match.` A missing or altered file stops the check. For **these exact files only**, dropping blank lines and lines beginning with `//` after whitespace gives the recorded counts. None contains a block comment. This is a cross-check, not a general Go or C++ counter.
+
+| CSV row (header = 1) | Source evidence | All lines | Blank | Comment only | v5 code lines |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 24,699 | [LND mock consumer](https://github.com/lightningnetwork/lnd/blob/59dd7908b33710b511c960d848ecb24c47916c3a/chainio/mocks.go#L8-L14) | 50 | 12 | 9 | 29 |
+| 25,366 | [LND mock server with a test parameter](https://github.com/lightningnetwork/lnd/blob/59dd7908b33710b511c960d848ecb24c47916c3a/htlcswitch/mock.go#L231) | 1,199 | 268 | 37 | 894 |
+| 41,979 | [TON date header and attribution](https://github.com/ton-blockchain/ton/blob/857b8a57a178e6ae0fe7fa86e7d81c5233de8560/tdutils/td/utils/date.h#L4-L11) | 6,306 | 751 | 176 | 5,379 |
+
+Both runs reproduced my saved November v5 CSV byte for byte. That checks the revision, not every scope decision. To reconcile both sets of summaries, manifests and shared counts as well, use the [full comparison](#check-what-changed-from-v5-to-v6).
 
 ## Check the Atto, Nano and Kaspa source paths
 
@@ -106,7 +155,7 @@ The new check first verifies all four file digests and reruns the network reconc
 
 ### Check what changed from v5 to v6
 
-If you have the earlier **3,223,958** total, LLMRT's [v6 report](llmrt-v6/REPORT.md#supplementary-comparison-to-v5) attributes the reduction to three file exclusions. You can check whether those exclusions explain the full change. With the four v6 files already downloaded to `$data` as above, fetch the exact v5 files and compare the two sets locally:
+If you only need to verify the change to `counts.csv`, [replay it offline](#replay-the-three-exclusions-offline). For the full comparison, with the four v6 files already downloaded to `$data` as above, fetch the exact v5 files and compare the two sets locally:
 
 ```sh
 set -e
@@ -118,14 +167,6 @@ done
 python3 examples/node-code-count/compare_revisions.py "$v5" "$data"
 ```
 
-The [comparison](compare_revisions.py) pins both sets of SHA-256 digests, reconciles each summary with its ledger, and matches file rows by network, component, repository, commit, and path. In my December 7, 2026 UTC check, the **47,199 file keys**, **22 repository pins**, and shared ledger were unchanged. Three rows went from counted to skipped:
-
-| File in LLMRT's ledger | Lines removed | Exclusion recorded by LLMRT |
-| --- | ---: | --- |
-| LND `chainio/mocks.go` | 29 | Test path |
-| LND `htlcswitch/mock.go` | 894 | Test path |
-| TON `tdutils/td/utils/date.h` | 5,379 | Bundled upstream code |
-
-Those exclusions account for all **6,302 fewer lines**, leaving **3,217,656** unique lines in v6. The comparison checks the published accounting, not whether those files should have been classified that way. A failed download or digest check means the comparison did not run on the pinned data; it does not mean the totals changed.
+The [comparison](compare_revisions.py) pins both sets of SHA-256 digests, reconciles each summary with its ledger, and matches file rows by network, component, repository, commit, and path. In my December 7, 2026 UTC check, the **47,199 file keys**, **22 repository pins**, and shared ledger were unchanged. The three exclusions in [LLMRT's v6 report](llmrt-v6/REPORT.md#supplementary-comparison-to-v5) account for all **6,302 fewer lines**. A failed download or digest check means the comparison did not run on the pinned data; it does not mean the totals changed.
 
 This is a check of published file identity and arithmetic, not a fresh count of upstream source or an audit of which files belong in scope. The payment receipt does not certify the classifications. The report neither ranks every maintained L1 nor answers [the separate narrower core-code study](https://github.com/pactrover/www/issues/1). Size alone does not establish software quality, safety, or performance.
