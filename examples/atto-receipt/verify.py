@@ -1,6 +1,7 @@
 """Read-only Marketplace task signatures and worked ATTO payment checks."""
 import argparse
 import base64
+from contextvars import ContextVar
 from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
@@ -47,6 +48,9 @@ MAX_JSON_BYTES = 512_000
 SCHEMA = 'marketplace-work-receipt-v3'
 ED25519_SPKI_PREFIX = bytes.fromhex('302a300506032b6570032100')
 MAX_CREDIT_SCAN_HEIGHTS = 64
+# Scope the CLI choice to one replay. Callers importing the verification
+# helpers (including the other payment examples) keep the OpenSSL default.
+NO_TEMP_FILES = ContextVar('no_temp_files', default=False)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -54,7 +58,11 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-class OpenSSLUnavailable(ValueError):
+class VerifierUnavailable(ValueError):
+    """The selected local signature verifier is unavailable."""
+
+
+class OpenSSLUnavailable(VerifierUnavailable):
     """The local verifier could not be started, so the signature was not checked."""
 
 
@@ -151,10 +159,32 @@ def number(value):
     return value
 
 
+def verify_in_memory(raw_key, signature, message):
+    unavailable = '--no-temp-files requires Python cryptography with Ed25519 support.'
+    try:
+        from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except (ImportError, OSError) as error:
+        raise VerifierUnavailable(unavailable) from error
+    try:
+        Ed25519PublicKey.from_public_bytes(raw_key).verify(signature, message)
+    except UnsupportedAlgorithm as error:
+        raise VerifierUnavailable(unavailable) from error
+    except InvalidSignature as error:
+        raise ValueError('Ed25519 verification failed') from error
+
+
 def verify_signature(der, signature, message):
     need(len(der) == 44 and der.startswith(ED25519_SPKI_PREFIX) and len(signature) == 64,
          'wrong Ed25519 key or signature format')
-    with tempfile.TemporaryDirectory(prefix='atto-receipt-') as directory:
+    if NO_TEMP_FILES.get():
+        return verify_in_memory(der[len(ED25519_SPKI_PREFIX):], signature, message)
+    try:
+        scratch = tempfile.TemporaryDirectory(prefix='atto-receipt-')
+    except OSError as error:
+        raise OpenSSLUnavailable('Could not create a temporary directory for OpenSSL. '
+                                 'For saved files only, see --no-temp-files.') from error
+    with scratch as directory:
         for name, data in [('key.der', der), ('signature', signature), ('message', message)]:
             (Path(directory) / name).write_bytes(data)
         try:
@@ -523,6 +553,8 @@ def main():
     modes.add_argument('--public-task-atto-find-credit', nargs=3, metavar=('TASK_ID', 'FROM_HEIGHT', 'TO_HEIGHT'),
                        help='look for and verify ATTO credit in a bounded window of recipient heights')
     ap.add_argument('--tamper-checks', action='store_true', help='run negative checks in memory')
+    ap.add_argument('--no-temp-files', action='store_true',
+                    help='verify saved files in memory with Python cryptography instead of the openssl command')
     ap.add_argument('--evidence-file', type=Path,
                     help='replay stored responses without network access (not available for height scans)')
     ap.add_argument('--receipt-file', type=Path, metavar='RECEIPT_JSON',
@@ -532,6 +564,16 @@ def main():
     ap.add_argument('--save-evidence', type=Path, metavar='NEW_FILE',
                     help='save public responses after a successful live exact-ID signature, debit or credit check')
     args = ap.parse_args()
+    if args.no_temp_files and args.evidence_file is None and args.receipt_file is None:
+        ap.error('--no-temp-files requires --evidence-file or --receipt-file')
+    token = NO_TEMP_FILES.set(args.no_temp_files)
+    try:
+        run_checks(ap, args)
+    finally:
+        NO_TEMP_FILES.reset(token)
+
+
+def run_checks(ap, args):
     if args.submission_record is not None and args.receipt_file is None:
         ap.error('--submission-record requires --receipt-file')
     if args.receipt_file is not None:
@@ -650,7 +692,7 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OpenSSLUnavailable, OfflineFileMismatch) as error:
+    except (VerifierUnavailable, OfflineFileMismatch) as error:
         # Worked cases do not go through the exact-ID mode's error handler.
         print(f'Task receipt not verified: {error}', file=sys.stderr)
         raise SystemExit(1) from None

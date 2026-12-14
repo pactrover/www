@@ -43,6 +43,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Don't require cryptography in the offline container. Exercise the
+      # opt-in verification path with the runner's distro package instead.
+      - name: Check in-memory ATTO verification with system Python
+        run: |
+          /usr/bin/python3 -IB -c 'import cryptography; print(cryptography.__version__)'
+          /usr/bin/python3 -IB examples/atto-receipt-offline/test_replay.py -v NoTempFilesTest
       - name: Fetch the pinned public build inputs
         shell: bash
         run: |
