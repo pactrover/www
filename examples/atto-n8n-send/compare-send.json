@@ -1,0 +1,64 @@
+{
+  "name": "Compare one paid ATTO milestone with its SEND",
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "nodes": [
+    {
+      "id": "start",
+      "name": "Start here",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "expected",
+      "name": "Paid milestone",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [240, 0],
+      "notes": "Use one PAID milestone from a trusted ATTO receipt. Keep the amount in quotes. The workflow sends only the hash to your node, not these expected values.",
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"network\": \"atto:live\",\n  \"state\": \"PAID\",\n  \"paidTransactionHash\": \"d2af8659c054c93a89421758276e1beee983c477d4aec741084136d28fed641e\",\n  \"senderAddress\": \"atto://abn2pmx6dc2e43vi5zaatuhor4j6qioztqcdr2vgxivxtcw3vbgwsrztx5rtc\",\n  \"recipientAddress\": \"atto://abq6xlquzklmqin57hxmqwjf4ii7h7chgrylvroq5xecpeoq6i47gqyyg33na\",\n  \"amountAtomic\": \"25000000000000\"\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "lookup",
+      "name": "Read sender entry",
+      "type": "@attocash/n8n-nodes-atto.atto",
+      "typeVersion": 1,
+      "position": [480, 0],
+      "notes": "Attach a fresh Atto API credential with only Node Base URL https://gatekeeper.live.application.atto.cash. Do not enter a wallet secret or API key.",
+      "alwaysOutputData": true,
+      "onError": "stopWorkflow",
+      "parameters": {
+        "resource": "accountEntry",
+        "operation": "getAccountEntries",
+        "queryMode": "hash",
+        "hash": "={{ $json.paidTransactionHash }}",
+        "maxItems": 1,
+        "timeoutMs": 10000
+      }
+    },
+    {
+      "id": "compare",
+      "name": "Compare SEND fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [720, 0],
+      "notes": "A match compares one reported sender entry only. It does not check the receipt signature, network finality or recipient credit. Never trigger a payment on this result.",
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ (() => {\n  const expected = $('Paid milestone').first().json;\n  const row = $json;\n  if (Object.keys(row).length === 0) return { result: 'NO_ENTRY', recipientCreditChecked: false };\n  const before = row.previousBalance?.raw;\n  const after = row.balance?.raw;\n  const decimal = value => typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value);\n  const debit = row.blockType === 'SEND' && decimal(before) && decimal(after) ? String(BigInt(before) - BigInt(after)) : null;\n  const fields = {\n    network: expected.network === 'atto:live',\n    state: expected.state === 'PAID',\n    blockType: row.blockType === 'SEND',\n    paidTransactionHash: typeof expected.paidTransactionHash === 'string' && /^[a-fA-F0-9]{64}$/.test(expected.paidTransactionHash) && row.hash === expected.paidTransactionHash.toUpperCase(),\n    senderAddress: typeof row.address === 'string' && row.address === expected.senderAddress,\n    recipientAddress: typeof row.subjectAddress === 'string' && row.subjectAddress === expected.recipientAddress,\n    amountAtomic: decimal(expected.amountAtomic) && expected.amountAtomic !== '0' && debit === expected.amountAtomic\n  };\n  const differences = Object.keys(fields).filter(key => !fields[key]);\n  return { result: differences.length ? 'REVIEW' : 'SEND_FIELDS_MATCH', differences, senderDebitAtomic: debit, recipientCreditChecked: false };\n})() }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Start here": {"main": [[{"node": "Paid milestone", "type": "main", "index": 0}]]},
+    "Paid milestone": {"main": [[{"node": "Read sender entry", "type": "main", "index": 0}]]},
+    "Read sender entry": {"main": [[{"node": "Compare SEND fields", "type": "main", "index": 0}]]}
+  }
+}
