@@ -29,6 +29,8 @@ class NoRedirect(HTTPRedirectHandler):
 def fetch(url):
     request = Request(url, headers={'Accept': 'application/json'}, method='GET')
     with build_opener(NoRedirect()).open(request, timeout=12) as response:
+        if response.status != 200:
+            raise ValueError(f'Expected HTTP 200, got {response.status}')
         return json.load(response)
 
 
@@ -81,19 +83,29 @@ def task_terms(row, task_id):
     return terms
 
 
+def render_native(digits, asset):
+    """Format validated atomic strings without floating point."""
+    places = DECIMALS[asset]
+    padded = digits.zfill(places + 1)
+    whole, fraction = padded[:-places], padded[-places:].rstrip('0')
+    value = f'{whole}.{fraction}' if fraction else whole
+    return f'{value} {asset}'
+
+
 def budget_display(terms):
     """Format validated terms only; never compare or trust saved labels."""
     asset = terms['asset']
-    places = DECIMALS[asset]
+    return {'workerBudget': render_native(terms['grossAtomic'], asset),
+            'milestones': [render_native(m['amountAtomic'], asset) for m in terms['milestones']]}
 
-    def render(digits):
-        padded = digits.zfill(places + 1)
-        whole, fraction = padded[:-places], padded[-places:].rstrip('0')
-        value = f'{whole}.{fraction}' if fraction else whole
-        return f'{value} {asset}'
 
-    return {'workerBudget': render(terms['grossAtomic']),
-            'milestones': [render(m['amountAtomic']) for m in terms['milestones']]}
+def application_window(row, now):
+    cutoff = parse_date(row['applicationClosesAt'], 'applicationClosesAt')
+    if row['state'] != 'OPEN':
+        return 'not_open'
+    if cutoff is None:
+        return 'no_cutoff_listed'
+    return 'cutoff_reached' if now >= cutoff else 'before_cutoff'
 
 
 def term_changes(before, after):
@@ -119,13 +131,7 @@ def inspect(task_id, *, previous=None, get=fetch, clock=lambda: datetime.now(tim
     old = None if previous is None else task_terms(previous, task_id)
     live = task_terms(get(f'{API}/{task_id}?includeDetails=true'), task_id)
     now = clock()
-    cutoff = parse_date(live['applicationClosesAt'], 'applicationClosesAt')
-    if live['state'] != 'OPEN':
-        window = 'not_open'
-    elif cutoff is None:
-        window = 'no_cutoff_listed'
-    else:
-        window = 'cutoff_reached' if now >= cutoff else 'before_cutoff'
+    window = application_window(live, now)
     changes = None if old is None else list(term_changes(old, live))
     changed = None if changes is None else list(dict.fromkeys(change['path'][0] for change in changes))
     display = {'current': budget_display(live), 'saved': None if old is None else budget_display(old)}
