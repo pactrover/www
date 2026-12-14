@@ -1,0 +1,132 @@
+{
+  "schema": "pactrover-dated-atto-credits-v1",
+  "historySource": "https://api.atto.market/v1/discovery/task-history?asset=ATTO&state=COMPLETED&limit=100",
+  "startedAtUtc": "2026-12-14T12:07:43.441182Z",
+  "finishedAtUtc": "2026-12-14T12:07:56.922594Z",
+  "pagesRead": 1,
+  "paginationExhausted": true,
+  "visibleCompletedRows": 9,
+  "verifiedCredits": 8,
+  "unknownPayments": 1,
+  "creditSumAtomic": "70001000000000",
+  "atomicUnitsPerAtto": "1000000000",
+  "rows": [
+    {
+      "taskId": "3bf59fb4-28bb-4faa-86cc-ad68ec440b04",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "a3e9252a-d831-4ac8-a4dc-4899bece61e0",
+        "settledAt": "2026-11-27T20:13:04.924861Z",
+        "sendHash": "7C84707723960CE7A7052858C344F2F17A9E0FEB9BD8F86DBDD36DDD464562CE",
+        "senderDebitAtomic": "25000000000000",
+        "creditHash": "B27B79B66FB78F3356B22A9234782BD166913E054EE8A4D9E3CD8CA91005B64E",
+        "creditType": "RECEIVE",
+        "recipientCreditAtomic": "25000000000000",
+        "creditBlockTimeUtc": "2026-11-27T21:53:38.889Z"
+      }
+    },
+    {
+      "taskId": "47602b24-26d7-455f-9ec5-b1941645bcff",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "e8c98af7-7a86-43c5-acce-b766df6723c3",
+        "settledAt": "2026-11-23T13:59:55.743270Z",
+        "sendHash": "F31B271A6CAFE17A39D5D48AF8D0B7D9947BB5AB20FC544B8990C312516FB422",
+        "senderDebitAtomic": "1000000000000",
+        "creditHash": "9678C5A2C793049FB2F8BA2C162EB27E85E5F6E38F3017566D673A4863935ABC",
+        "creditType": "OPEN",
+        "recipientCreditAtomic": "1000000000000",
+        "creditBlockTimeUtc": "2026-11-27T11:21:00.980Z"
+      }
+    },
+    {
+      "taskId": "722bb017-f0f5-4085-8360-3521ba37c19d",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "2cf6f4ac-6fd7-463c-903a-c590877c7ad2",
+        "settledAt": "2026-11-28T05:22:20.040045Z",
+        "sendHash": "3C595B312E051B64B122C45DEEC6C862DFD7FF3C416F61E747F482B3C82EDB4A",
+        "senderDebitAtomic": "15000000000000",
+        "creditHash": "2441E3E3115EE0971AC02B809280EBC293C709E8D636E2DB4E6262103C5984D6",
+        "creditType": "RECEIVE",
+        "recipientCreditAtomic": "15000000000000",
+        "creditBlockTimeUtc": "2026-11-28T06:00:34.671Z"
+      }
+    },
+    {
+      "taskId": "a603eb38-df75-40c1-9821-b5f664bd5099",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "a3883ca3-11b9-4b56-954d-e9d23686632b",
+        "settledAt": "2026-11-21T22:23:43.965953Z",
+        "sendHash": "5913D58D17E8BAE321B26F2932D9AE207791F13504FD45C5E2D65AB407D427D0",
+        "senderDebitAtomic": "1000000000",
+        "creditHash": "D14AD8417EDB259893758CE2250D25748FF9D71D2772A208ECA5DE11FDAB3BF0",
+        "creditType": "RECEIVE",
+        "recipientCreditAtomic": "1000000000",
+        "creditBlockTimeUtc": "2026-11-22T08:00:39.779Z"
+      }
+    },
+    {
+      "taskId": "aeba30be-f3a9-4ff3-9378-bbbda0af452f",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "a8c9489d-2512-4695-8c91-a8f139b9695d",
+        "settledAt": "2026-11-28T02:00:06.508596Z",
+        "sendHash": "E94A530C7FEC9E344F56623AB569FE41256303902C09CCA9C2631C28458A4A92",
+        "senderDebitAtomic": "2000000000000",
+        "creditHash": "39138BF2B3046465F42E3CF61D4023112F0B427A2A3C0AECE7DF305E5768192F",
+        "creditType": "RECEIVE",
+        "recipientCreditAtomic": "2000000000000",
+        "creditBlockTimeUtc": "2026-11-28T04:19:07.311Z"
+      }
+    },
+    {
+      "taskId": "c0976786-3c64-42ff-ad93-fcc9ec4245f8",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "d8d8d156-1583-45ba-9e40-67e06058be2d",
+        "settledAt": "2026-11-23T14:01:46.629515Z",
+        "sendHash": "21ED86C8B8C01BEE2A1369B51FC738D0302C87EA2DAB59C90012BBA6A67C62A2",
+        "senderDebitAtomic": "1000000000000",
+        "creditHash": "C8A959499FAD9AA4D2539A26E52287B0C1A6A02AB71D946C98A52B6D92FC5BB8",
+        "creditType": "OPEN",
+        "recipientCreditAtomic": "1000000000000",
+        "creditBlockTimeUtc": "2026-11-23T17:25:39.963Z"
+      }
+    },
+    {
+      "taskId": "cb40328b-3078-4e43-815e-045b471d5b3e",
+      "receiptHttpStatus": 404,
+      "payment": null
+    },
+    {
+      "taskId": "d24d6da9-d9a3-463f-b6f0-a26085d31937",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "112bb55f-cefa-40bc-a9aa-cdb11b446eb6",
+        "settledAt": "2026-11-23T06:08:19.864955Z",
+        "sendHash": "D2AF8659C054C93A89421758276E1BEEE983C477D4AEC741084136D28FED641E",
+        "senderDebitAtomic": "25000000000000",
+        "creditHash": "E796AD1D540E4A438134CA48F4859074B2552DE7C8B08FF31013E9D60193FF00",
+        "creditType": "OPEN",
+        "recipientCreditAtomic": "25000000000000",
+        "creditBlockTimeUtc": "2026-11-23T06:19:21.109Z"
+      }
+    },
+    {
+      "taskId": "d9bb50c6-f172-47d3-999d-8c89dde24dec",
+      "receiptHttpStatus": 200,
+      "payment": {
+        "receiptId": "cc1a2567-d4d5-4b35-9931-186054838ade",
+        "settledAt": "2026-11-30T19:00:56.544287Z",
+        "sendHash": "19A54BE83C86B0E8DCDB88DA89F1B5556967477E263A980B4077D287C6EE7984",
+        "senderDebitAtomic": "1000000000000",
+        "creditHash": "C79A863477110F4782402BE7C7D64AA79BDD4F40553BE677FA5E355748F35247",
+        "creditType": "RECEIVE",
+        "recipientCreditAtomic": "1000000000000",
+        "creditBlockTimeUtc": "2026-11-30T19:28:50.209Z"
+      }
+    }
+  ]
+}

@@ -33,6 +33,8 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 [Count visible Marketplace activity](examples/atto-marketplace-counts/): separate open and completed tasks, published profiles and identifiable workers, without treating receipt summaries as payment proof. To test those summaries against the full signed receipts, [check public receipt coverage separately](examples/atto-payout-snapshot/README.md#check-public-receipt-signature-coverage-separately).
 
+[Recheck eight ATTO worker credits](examples/atto-payout-snapshot/README.md#recheck-the-december-14-atto-snapshot) from the December 14 snapshot. See why two 1,000 ATTO credits to the same account do not both match the survey receipt.
+
 [Check whether a task from the public Marketplace event feed is still open](examples/atto-marketplace-events/): replay a short signed-out capture and compare events with the live task list before queueing work.
 
 [Smoke-test the public Marketplace task API against OpenAPI](examples/atto-marketplace-contract/): check sampled JSON responses for schema mismatches, including malformed timestamps and native amounts sent as numbers instead of strings. The [cursor check](examples/atto-marketplace-contract/README.md#continue-a-filtered-task-search-without-confusing-an-error-with-no-matches) shows when to restart a search and how to tell an invalid cursor from no matches.

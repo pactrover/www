@@ -25,6 +25,31 @@ This rechecks only the three recorded credits. It does not rerun the history cra
 
 The two receipt endpoints returned HTTP 200 in later checks: [Hello World #3 on November 27](../atto-receipt-offline/README.md#hello-world-3-a-receipt-that-became-publicly-readable) and [Hello World #2 on November 29](../atto-receipt-offline/README.md#hello-world-2-the-worker-credit-came-after-receipt-settlement), 2026. Those separate offline replays check the worker credits without changing the November 24 observation or totals.
 
+## Recheck the December 14 ATTO snapshot
+
+**Eight verified worker credits totaled 70,001 ATTO. One payment remains unknown.** This is a separate [December 14, 2026 observation](2026-12-14-atto.json) of [completed ATTO tasks](https://api.atto.market/v1/discovery/task-history?asset=ATTO&state=COMPLETED&limit=100), not an amount to add to November’s figures. The payments were recorded in November.
+
+| Visible completed tasks | Rows | Verified ATTO credited |
+| --- | ---: | ---: |
+| Hello World #2, #3 and #4 (pre-release tests) | 3 | 2,001 |
+| Node-code count, MCP and website checks, CLI check and hiring survey | 5 | 68,000 |
+| [Search audit](https://atto.market/tasks/cb40328b-3078-4e43-815e-045b471d5b3e) — no receipt summary, receipt GET returned HTTP 404 | 1 | Unknown, not zero |
+
+**Why check the SEND?** The [survey brief](https://atto.market/tasks/d9bb50c6-f172-47d3-999d-8c89dde24dec) offered 1,000 ATTO for participation and a separate 1,000 ATTO for the accepted brief. The recipient’s first two blocks each credited that amount. Only the second block, a `RECEIVE`, references the `SEND` in the signed milestone receipt. The recheck also tries the first block, a valid `OPEN`, and requires it to fail specifically on the SEND reference. The first credit’s purpose is not established by that receipt. The total counts only the milestone.
+
+From the repository root with Python 3.11+ and OpenSSL 3, use a **new** filename:
+
+```sh
+python3 examples/atto-payout-snapshot/check_atto_credits.py --live --save-evidence credits.json
+python3 examples/atto-payout-snapshot/check_atto_credits.py --evidence-file credits.json
+```
+
+The first command reads the public key, eight receipts and the required ATTO blocks. No account or wallet is needed. Omit `--save-evidence credits.json` to avoid retaining the public responses, which include account addresses. The second command rechecks your saved file without a network connection. If Python `cryptography` is available, add `--no-temp-files` to the **second** command to avoid OpenSSL temporary files. The [dated JSON](2026-12-14-atto.json) lists the expected results, not the response bundle.
+
+Expect `verifiedCredits: 8` (three `OPEN`, five `RECEIVE`), `creditSumAtomic: "70001000000000"` and `sameAccountSameAmountWrongSendRejected: true`. The [script](check_atto_credits.py) checks each signed receipt, its exact SEND, and both parties’ signed balance changes with the [existing verifier](../atto-receipt/README.md#verify-recipient-credit-with-a-separate-block-hash). It rejects repeated receipt IDs, SENDs and credit hashes. A failed read or mismatch stops the check without a partial total. If the node is unavailable and you have no saved file, the [four smaller ATTO examples](../../README.md#replay-saved-payouts-offline) include their own evidence.
+
+At 12:07:43–12:07:56 UTC I followed the history filter above to `nextCursor: null` and checked all nine receipt URLs. A second read with page size 2 returned the same task and receipt IDs over five pages. **Neither command repeats the history crawl or the 404.** The script checks the eight recorded pairs, not the completeness of the feed. `settledAt` comes from the signed receipt; `creditBlockTimeUtc` is the timestamp in the signed recipient block, not a measured confirmation time. This is not a payout success rate, a measure of organic demand, or proof of consensus finality, later refunds, work quality or publication-fee transfers. Pactrover participated in two of these payments as noted above.
+
 ## Check public receipt signature coverage separately
 
 If you're counting evidence across public tasks, a receipt summary is not the signed receipt, and a verified Marketplace signature is not a verified native payout. To check the full receipt for every visible completed row, run from the repository root with Python 3 and OpenSSL 3 available as `openssl`. This check does not need the Nano helper, a wallet, or sign-in.
