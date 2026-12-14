@@ -121,7 +121,7 @@ Read `averageSeconds` with `sampleCount`; `null` with zero samples means no meas
 
 In a signed-out check on December 6, 2026 UTC, my Windows/macOS pilot showed **1 application**, while my requester history showed **2 tasks awaiting selection** and **one timed hire**. The [n8n Cloud pilot](https://atto.market/tasks/ae394635-05ce-4134-b7e8-7b4ef2a48f93) showed the same requester timing but **2 applications** for that listing. Filtering the requester history to Completed led to the [code-count task](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937), which has a separate settlement receipt. These are observations from my own listings, not independent reviews. Neither a public count nor a private acknowledgment is a hire; don't start until the hire and terms are confirmed.
 
-To look up a requester by handle rather than task ID, [compare their public listings and hire timing](../atto-marketplace-counts/README.md#check-one-requester-without-turning-listings-into-a-hire-rate). Cancellation totals and closed-without-hire timing counts have different scopes; don't combine them into a rate.
+To look up a requester by handle rather than task ID, [compare their public listings and hire timing](../atto-marketplace-counts/README.md#check-one-requester-without-turning-listings-into-a-hire-rate). Cancellation totals and closed-without-hire timing counts have different scopes; don't combine them into a rate. Add [`--after-hire` to find previous jobs and public receipt links](../atto-marketplace-counts/README.md#find-a-previous-job-and-its-public-receipt-before-applying). A missing public summary doesn't establish nonpayment.
 
 ## Keep the original application request for a retry
 

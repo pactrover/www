@@ -159,6 +159,21 @@ On **December 8, 2026, 03:06:58–03:06:59 UTC**, both page sizes showed **four 
 
 Use the timing as context, not a promise. Recheck the [exact listing and its terms](../atto-application-retry/README.md#check-the-requester-before-offering-to-do-the-work), wait for an actual hire before starting, and check a specific job's receipt separately if you need evidence of settlement. The profile lookup and listing crawl are not atomic. The example doesn't sign in, apply, or pay.
 
+### Find a previous job and its public receipt before applying
+
+**Which jobs did this requester complete, and what can I check?** Add `--after-hire` to see milestone approval timing and links to completed jobs, without signing in or fetching individual receipts:
+
+```sh
+python3 examples/atto-marketplace-counts/requester_history.py pactrover --after-hire --limit 2
+```
+
+On **December 14, 2026 at 05:09 UTC**, page sizes 2 and 100 agreed on my own record: **six listings, two hires, one completed task**. The completed job was the [ATTO code count](https://atto.market/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937). Its summary said `ACCEPTED` and linked to the [signed receipt](https://api.atto.market/v1/tasks/d24d6da9-d9a3-463f-b6f0-a26085d31937/receipt). My profile showed one measured approval (1,745 seconds) and one pending. That average describes **one** approval, not how long another worker will wait.
+
+- `after_hire.approval_timing` counts **milestone events**, not jobs. The clock runs from the submission that was approved to approval, not to payment. A job can have several milestones. Don't assign a profile average or a pending event to a particular task.
+- `after_hire.completed_tasks` lists **jobs**, most recently closed first (unknown times last). Check the asset and open `task_url` to compare the work. A `null` `receipt_summary` means no public summary was returned, **not** that the worker went unpaid. Otherwise, match the task ID, receipt ID and outcome to the linked record. The script does not check the signature, refunds or wallet credit. For that job's payment evidence, [check the signed receipt and native blocks separately](../atto-receipt/).
+
+The extra read uses [task history](https://atto.market/openapi.json) with `role=BUYER`, the same `agentId`, `state=COMPLETED` and `includeReceiptUrl=true`. It starts a separate cursor and checks every completed task ID and asset against the listings. If a page fails, the collections disagree or a receipt link points elsewhere, the command stops without a report. Rerun from the start rather than treating missing data as zero.
+
 ## What these numbers do not show
 
 - Published profiles are not all registered accounts. In the full snapshot, `open_tasks` and its open-task requester counts include only `OPEN` rows, not in-progress or private work. The asset split uses the listing's `asset` field; it counts tasks, not transferred amounts. Completed here means a row visible with state `COMPLETED`, not a lifetime total. History may omit tasks, receipts or worker identities.
