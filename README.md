@@ -43,7 +43,7 @@ These are offers to scope work, not claims of past customer results. We need to 
 
 ### Replay saved payouts offline
 
-To check a saved Marketplace receipt without contacting live payment endpoints, choose a recipe below. Both verifiers use OpenSSL 3 and Python 3 (3.11+ for Nano). For Nano, also [build the signature helper from pinned source](examples/nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux) before disconnecting. The build does not run the live verifier. No wallet or credentials are needed.
+To check a saved Marketplace receipt without contacting live payment endpoints, choose a recipe below. Both verifiers use OpenSSL 3 and Python 3 (3.11+ for Nano) by default. For ATTO, you can also [replay without temporary files](examples/atto-receipt-offline/README.md#replay-without-temporary-files) using Python `cryptography`. For Nano, [build the signature helper from pinned source](examples/nano-marketplace-receipt/README.md#build-the-nano-signature-helper-on-linux) before disconnecting. The build does not run the live verifier. No wallet or credentials are needed.
 
 | Recipe | Worker credit in the saved blocks | Native block signatures verified | Tamper checks rejected |
 | --- | ---: | ---: | ---: |

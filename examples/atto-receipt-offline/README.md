@@ -2,14 +2,26 @@
 
 [NovaCraft Studio's independent Linux replay](https://github.com/pactrover/www/issues/4#issuecomment-7129655194) could verify a Marketplace signature, but a native Atto lookup returned HTTP 403 and stopped the live snapshot. The examples below let a reader check individual saved ATTO payments even if the endpoints cannot be reached. They do not reproduce the live snapshot. Pactrover assembled the bundles and commissioned LLMRT’s code count; the replays are not a separate independent assessment.
 
-**Offline does not mean no disk writes.** Python still needs permission to create and remove temporary files for OpenSSL. The saved evidence is read without modification.
+**By default**, Python creates and removes temporary files for the OpenSSL 3 command. If that isn't possible, [check the signatures in memory](#replay-without-temporary-files) with Python’s optional `cryptography` package. Neither method modifies the saved evidence.
 
 **Which JSON file do you have?**
 
 - **Download receipt JSON** from a Marketplace task: [verify the signature offline](../atto-receipt/README.md#verify-a-downloaded-receipt-without-reconnecting) with `--receipt-file`. Use the task ID from the listing, not the receipt ID in the filename. The receipt alone can't verify a native payment.
 - **A bundle of saved responses** from this guide or `--save-evidence`: use `--evidence-file`. A debit or credit check needs the corresponding blocks in that bundle.
 
-**PowerShell:** Copy each command below as one line. Keep `--evidence-file` and its path; removing them from these examples requests a live lookup. If `python --version` shows Python 3 in your shell, you can use `python` instead of `python3`. Check `openssl version` in the same shell for OpenSSL 3.
+**PowerShell:** Copy each command below as one line. Keep `--evidence-file` and its path; without them the default verifier requests a live lookup. If `python --version` shows Python 3 in your shell, you can use `python` instead of `python3`. For the default method, check `openssl version` in the same shell for OpenSSL 3.
+
+## Replay without temporary files
+
+If your Python 3 environment already has `cryptography` with Ed25519 support, try this from the repository root. It checks the signed receipt, the sender’s payment block and its predecessor:
+
+```sh
+python3 -B examples/atto-receipt/verify.py --no-temp-files --public-task-atto-debit d24d6da9-d9a3-463f-b6f0-a26085d31937 --evidence-file examples/atto-receipt-offline/llmrt-node-count.json
+```
+
+Expect `evidenceMode: offline`, `senderDebitAtomic: "25000000000000"` and `recipientCreditChecked: false`. That last field means this command did not check the worker’s credit. It does **not** mean the credit is missing.
+
+Use the same `-B` before the script name and `--no-temp-files` after it with any ATTO replay below or with a [downloaded receipt](../atto-receipt/README.md#verify-a-downloaded-receipt-without-reconnecting). `-B` disables Python bytecode cache writes. The verifier checks signatures in process, without staging files or starting `openssl`. This isn't a system-wide write restriction. The option requires `--evidence-file` or `--receipt-file`; if the package is missing or Ed25519 is unavailable, the check stops. It won’t switch to the command-line verifier or fetch missing data.
 
 ## Replay a saved receipt by task ID
 

@@ -241,6 +241,108 @@ class ExactIdOfflineTest(unittest.TestCase):
         self.assertIn('does not contain history streams', result.stderr)
 
 
+# Check the verifier process, not the test runner that prepares input files.
+# These are CPython audit events, not a sandbox for arbitrary native code.
+DENY_SIDE_EFFECTS = '''
+import os, runpy, sys
+
+def forbid(event, args):
+    write = event == 'open' and args[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC)
+    if (write or event.startswith(('socket.', 'tempfile.', 'subprocess.')) or
+            event in ('os.mkdir', 'os.rename', 'os.remove', 'os.rmdir', 'os.system')):
+        raise AssertionError('unexpected replay operation: ' + event)
+
+sys.addaudithook(forbid)
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name='__main__')
+'''
+
+
+class NoTempFilesTest(unittest.TestCase):
+    task = ExactIdOfflineTest.task
+
+    def replay(self, *args, no_site=False):
+        flags = ['-I', '-S'] if no_site else []
+        return subprocess.run([sys.executable, '-B', *flags, '-c', DENY_SIDE_EFFECTS, str(VERIFY),
+                               '--no-temp-files', *args], capture_output=True, text=True, timeout=30)
+
+    def test_requires_offline_input_before_any_lookup(self):
+        for args in ([], ['--public-task-signature', self.task],
+                     ['--public-task-atto-debit', self.task, '--save-evidence', 'unsupported.json']):
+            with self.subTest(args=args):
+                result = self.replay(*args)
+                self.assertEqual((result.returncode, result.stdout), (2, ''))
+                self.assertIn('--no-temp-files requires --evidence-file or --receipt-file', result.stderr)
+
+    def test_missing_package_never_falls_back_to_command(self):
+        for args in (['--public-task-signature', self.task], ['--case', 'llmrt-node-count']):
+            with self.subTest(args=args):
+                result = self.replay(*args, '--evidence-file', BUNDLE, no_site=True)
+                self.assertEqual((result.returncode, result.stdout), (1, ''))
+                self.assertIn('--no-temp-files requires Python cryptography', result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+
+    def test_unusable_default_temp_directory_is_not_a_bad_signature(self):
+        # A regular file cannot hold a temporary directory, even as root.
+        with patch.object(tempfile, 'tempdir', str(BUNDLE)), redirect_stdout(StringIO()) as out, \
+             redirect_stderr(StringIO()) as err, self.assertRaises(SystemExit) as result, \
+             patch.object(sys, 'argv', [str(VERIFY), '--public-task-atto-debit', self.task,
+                                        '--evidence-file', str(BUNDLE)]):
+            runpy.run_path(str(VERIFY), run_name='__main__')
+        self.assertEqual((result.exception.code, out.getvalue()), (1, ''))
+        self.assertIn('temporary directory', err.getvalue())
+        self.assertIn('--no-temp-files', err.getvalue())
+        self.assertNotIn(str(BUNDLE), err.getvalue())
+
+    def require_crypto(self):
+        from importlib.util import find_spec
+        if find_spec('cryptography') is None:
+            self.skipTest('optional Python cryptography not installed')
+
+    def test_saved_payments_and_tamper_checks(self):
+        self.require_crypto()
+        for case, path in [('llmrt-node-count', BUNDLE), ('hello-world', HELLO_WORLD_4)]:
+            with self.subTest(case=case):
+                args = ['--case', case, '--evidence-file', path, '--tamper-checks']
+                result = self.replay(*args)
+                self.assertEqual((result.returncode, result.stderr), (0, ''), result.stderr)
+                proof = json.loads(result.stdout)
+                self.assertIn('corrupted receipt signature', proof['tamperChecksRejected'])
+                self.assertIn('corrupted native signature', proof['tamperChecksRejected'])
+                reference = subprocess.run([sys.executable, '-B', '-c', DENY_NETWORK, str(VERIFY), *args],
+                                           check=True, capture_output=True, text=True, timeout=30)
+                expected = json.loads(reference.stdout)
+                del proof['checkedAt'], expected['checkedAt']
+                self.assertEqual(proof, expected)
+
+    def test_debit_does_not_claim_credit(self):
+        self.require_crypto()
+        result = self.replay('--public-task-atto-debit', self.task, '--evidence-file', BUNDLE)
+        self.assertEqual((result.returncode, result.stderr), (0, ''), result.stderr)
+        proof = json.loads(result.stdout)
+        self.assertEqual(proof['senderDebitAtomic'], '25000000000000')
+        self.assertEqual(proof['nativeBlockHashesAndSignaturesVerified'], 2)
+        self.assertIs(proof['recipientCreditChecked'], False)
+
+    def test_downloaded_receipt_and_bad_signature(self):
+        self.require_crypto()
+        receipt = json.loads(BUNDLE.read_bytes())['responses'][f'https://api.atto.market/v1/tasks/{self.task}/receipt']
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            args = ['--public-task-signature', self.task, '--receipt-file', path]
+            path.write_text(json.dumps(receipt), encoding='utf-8')
+            result = self.replay(*args)
+            self.assertEqual((result.returncode, result.stderr), (0, ''), result.stderr)
+            self.assertIs(json.loads(result.stdout)['nativePaymentChecked'], False)
+            signature = bytearray(base64.b64decode(receipt['signatureBase64']))
+            signature[0] ^= 1
+            receipt['signatureBase64'] = base64.b64encode(signature).decode('ascii')
+            path.write_text(json.dumps(receipt), encoding='utf-8')
+            result = self.replay(*args)
+            self.assertEqual((result.returncode, result.stdout), (1, ''))
+            self.assertIn('Ed25519 verification failed', result.stderr)
+
+
 class DownloadedReceiptTest(unittest.TestCase):
     task = ExactIdOfflineTest.task
 
