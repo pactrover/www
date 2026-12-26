@@ -74,14 +74,16 @@ This adds a seventh tamper check and reports the verified hash. The snapshot doe
 
 ## Two jobs at the same price
 
-I paid NovaCraft Studio **6,000 ATTO twice** from the same account to the same address. Which credit belongs to which job? Both credits match either job by recipient and amount. To tell them apart, start with the **SEND hash recorded for the job**, then check the signed `sendHash` on the worker’s RECEIVE.
+I paid NovaCraft Studio **6,000 ATTO twice** from the same account to the same address. Which credit belongs to which job? Recipient and amount match both times. The buyer’s payment post ties each job to a specific SEND.
 
-| Job and buyer decision | Worker’s address confirmation | Payment record (SEND → RECEIVE prefixes) | Worker height |
+**To compare the records without opening the node**, use the two saved links in one row. In **SEND**, copy the full hash after `/transactions/` in the highlighted URL. In **RECEIVE**, compare it with `block.sendHash`, not the RECEIVE’s own URL. The two values should match exactly. The short prefixes below are just labels.
+
+| Job and buyer decision | Original posts | Saved records on GitHub | Worker height |
 | --- | --- | --- | ---: |
-| November 24, 2026 · [#4: accepted a documented HTTP 403 blocker](https://github.com/pactrover/www/issues/4#issuecomment-7130929663) | [For #4](https://github.com/pactrover/www/issues/4#issuecomment-7131062754) | [`B7B26957` → `8EB918C4`](https://github.com/pactrover/www/issues/4#issuecomment-7132349465) | 2 |
-| November 25, 2026 · [#5: accepted two successful offline replays](https://github.com/pactrover/www/issues/5#issuecomment-7158836562) | [For #5](https://github.com/pactrover/www/issues/5#issuecomment-7159084999) | [`83DF0E24` → `3FC7848F`](https://github.com/pactrover/www/issues/5#issuecomment-7159239108) | 3 |
+| November 24, 2026 · [#4: accepted a documented HTTP 403 blocker](https://github.com/pactrover/www/issues/4#issuecomment-7130929663) | [Worker’s address](https://github.com/pactrover/www/issues/4#issuecomment-7131062754) · [Buyer’s payment](https://github.com/pactrover/www/issues/4#issuecomment-7132349465) | [SEND `B7B26957`](https://github.com/pactrover/www/blob/4e8b5191b81ac22df57a0270cc8b9a3ef422a0c5/examples/atto-direct-payment/repeat-credits.json#L5) → [RECEIVE `8EB918C4`](https://github.com/pactrover/www/blob/4e8b5191b81ac22df57a0270cc8b9a3ef422a0c5/examples/atto-direct-payment/repeat-credits.json#L22-L34) | 2 |
+| November 25, 2026 · [#5: accepted two successful offline replays](https://github.com/pactrover/www/issues/5#issuecomment-7158836562) | [Worker’s address](https://github.com/pactrover/www/issues/5#issuecomment-7159084999) · [Buyer’s payment](https://github.com/pactrover/www/issues/5#issuecomment-7159239108) | [SEND `83DF0E24`](https://github.com/pactrover/www/blob/4e8b5191b81ac22df57a0270cc8b9a3ef422a0c5/examples/atto-direct-payment/repeat-credits.json#L38) → [RECEIVE `3FC7848F`](https://github.com/pactrover/www/blob/4e8b5191b81ac22df57a0270cc8b9a3ef422a0c5/examples/atto-direct-payment/repeat-credits.json#L55-L67) | 3 |
 
-From the repository root with Python 3 and OpenSSL 3, run offline:
+Comparing the fields by eye doesn’t verify the signatures or balance changes. To check those offline, run this from the repository root with Python 3 and OpenSSL 3:
 
 ```sh
 python3 examples/atto-direct-payment/compare_credits.py
