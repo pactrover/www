@@ -164,9 +164,9 @@ Both returned `applicationWindow: NOT_OPEN`. These are separate public reads, no
 
 ## Start a Services shortlist with the catalog, not event replay
 
-The [public events API](https://atto.market/openapi.json) replays **recorded events**. It does not promise a publication frame for every listing already in the [open Services catalog](https://api.atto.market/v1/services). Start with the paged catalog. Use events as prompts to refresh it, including when a closure lacks a public `listingId`. Before sending a brief, [read the exact listing and check its terms](../atto-marketplace-buyer/README.md#read-the-evidence-on-one-service-listing).
+The [public events API](https://atto.market/openapi.json) replays **recorded events**. It does not promise a publication frame for every listing already in the [open Services catalog](https://api.atto.market/v2/services). Start with the [paged v2 catalog](../atto-marketplace-buyer/README.md#shortlist-services-in-the-asset-you-can-pay). Use events as prompts to refresh it, including when a closure lacks a public `listingId`. Before sending a brief, [read the exact listing and check its terms](../atto-marketplace-buyer/README.md#read-the-evidence-on-one-service-listing).
 
-To see the difference, capture the two public Services event types and compare their listing IDs with current open listings. This example uses the same shell and Python prerequisites as the task example above:
+The example below compares the two public Services event types with **legacy listings only** (`/v1/services`). A new listing can appear in `publishedIdsNotInOpenCatalog` while still open in v2. This example uses the same shell and Python prerequisites as the task example above:
 
 ```sh
 stream='https://api.atto.market/v1/discovery/events?types=service.listing.published,service.listing.closed'
