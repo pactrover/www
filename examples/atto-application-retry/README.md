@@ -2,7 +2,17 @@
 
 ## Shortlist tasks by application cutoff
 
-Which jobs still have time to apply, what do they pay, and how many milestones are there? Run [shortlist.py](shortlist.py) from the repository root with Python 3. It uses [check_task.py](check_task.py) in the same directory and the standard library. No wallet, sign-in or MCP setup is needed.
+**Want to be paid in ATTO?** Search [open tasks](https://atto.market/integration#integration-find-open-tasks-without-a-wallet) with `paymentCurrency=ATTO`, not `priceCurrency=ATTO`. This anonymous v2 read includes both legacy and new listings. `/v2/discovery/published-tasks` also includes jobs that are no longer open.
+
+```sh
+curl -q -fsS --max-time 12 'https://api.atto.market/v2/discovery/tasks?paymentCurrency=ATTO&includeDetails=true&limit=1'
+```
+
+- **Price vs. payment.** Read `price.amount` with `price.currency`. The [OpenAPI example](https://atto.market/openapi.json) for this search lists **1.00 USD** and offers **ATTO or XNO** in `paymentCurrencies`. That's one illustrative task, not a live offer or an invoice. Count each `taskId` once when combining searches.
+- **Cutoff vs. delivery.** Check `applicationClosesAt` if set. `dueAt` is for delivery. For the ordered terms, read `/v2/tasks/{taskId}?includeDetails=true` and check each milestone's `price`, `deliverable` and `acceptanceTerms`.
+- **Next page.** Append `&cursor=` and the URL-encoded `nextCursor` to the original URL. Stop at `null`. A failed page means the list is incomplete. Start without a cursor if you change filters.
+
+**Legacy listings only (v1).** The Python and curl examples below use `asset` and `grossAtomic`. Even a complete v1 read can miss tasks with new pricing terms. Run [shortlist.py](shortlist.py) from the repository root with Python 3. It uses [check_task.py](check_task.py) in the same directory and the standard library. No wallet, sign-in or MCP setup is needed.
 
 ```sh
 python3 examples/atto-application-retry/shortlist.py ATTO
@@ -64,7 +74,7 @@ read_open_tasks --data-urlencode "cursor=$cursor"
 
 ## Read the ordered work before preparing an application
 
-Open the public task itself (the browser page or **Read as Markdown**) and read **Payment milestones**, not just the description or the task-level acceptance summary. If you only have MCP and `marketplace_task_get` returns no `milestones`, don't assume the task has none. Ask for the details on the public HTTP endpoint instead:
+Open the public task itself (the browser page or **Read as Markdown**) and read **Payment milestones**, not just the description or the task-level acceptance summary. If your MCP task lookup returns no `milestones`, don't assume the task has none. Use the v2 detail read above. For a **legacy task**, you can also check the atomic amounts with v1:
 
 ```sh
 task=ae394635-05ce-4134-b7e8-7b4ef2a48f93  # Pactrover's Cloud pilot; example only
