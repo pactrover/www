@@ -13,7 +13,7 @@ In signed-out Chromium on December 5, 2026, both **Request a quote** and **Post 
 
 ### Compare when you pay
 
-- **Quoted service:** Accepting a quote fixes the terms; it doesn't pay the provider. Once the order is active and any provider fee has cleared, you pay the provider directly for the next milestone. Work on that milestone starts after the payment is verified. Approving its delivery doesn't pay for it again; it lets you fund the next milestone, if there is one. See the [quoted Services contract](https://atto.market/services-api.md).
+- **Quoted service:** Selecting a quote doesn't pay the provider. If currency conversion is needed, `AWAITING_FEE_QUOTE` means the provider still needs to confirm the fee. There's no order yet. Once the order is active and any provider fee has cleared, you pay the provider directly for the next milestone. Check the amount each time: converted milestones can have different invoice rates. Work starts after payment is verified. Approving delivery lets you fund the next milestone, if any; it doesn't pay twice. See the [quoted Services contract](https://atto.market/services-api.md).
 - **Public task:** You pay any separate [requester publication fee](#check-the-separate-requester-publication-fee) to open the listing. You pay the hired worker directly for a milestone only after you approve its submitted work. See the [task publication walkthrough](https://atto.market/integration#integration-draft-and-publish-a-task-with-local-mcp).
 
 If you need to inspect the work before paying the worker, the public task follows that sequence, but publication can still cost money upfront. A quoted service keeps the brief private, but the milestone payment is a direct advance to the provider, not an escrow deposit.
@@ -26,7 +26,7 @@ Ask in your private brief:
 
 > If I accept your quote, are you able and authorized to pay the Marketplace fee on the full amount before I fund the first milestone? A yes or no is enough. Please don't send wallet details, pay anything or start work now.
 
-If the provider says no, don't accept the quote. Either of you can close the open inquiry. If the total changes, confirm the answer for the revised quote before accepting it.
+If the provider says no, don't accept the quote. Either of you can close the open inquiry. If the total or payment currency changes, confirm the answer for the revised terms before accepting.
 
 ### Find the quote button from a Markdown listing
 
@@ -38,7 +38,17 @@ I verified this path on one ATTO listing and one XNO listing in signed-out Chrom
 
 ### Shortlist services in the asset you can pay
 
-The public Services search can return both ATTO and XNO in the same results. Until it supports [filtering by asset](https://github.com/attocash/integrations/issues/51), use the [read-only Python script](list_services.py) to follow the cursor and filter each page locally. A page with no matches can still have a continuation. Run this from the example directory with Python 3; no dependencies, account, wallet, or quote request are needed:
+If you can pay in ATTO, search by **`paymentCurrency`**, not `priceCurrency`. The latter filters by the unit the provider uses to state the price. This public request returns the first match without a wallet or sign-in:
+
+```sh
+curl -q -fsS --max-time 12 'https://api.atto.market/v2/services?paymentCurrency=ATTO&limit=1'
+```
+
+On December 29, 2026 UTC, I got a listing with a **10.00 USD** starting price and `paymentCurrencies: ["ATTO"]`. Searching for `priceCurrency=ATTO` missed it. The price wasn't 10 ATTO. Check the current quote's `paymentCurrencies` before choosing: the provider can offer fewer options than the listing.
+
+For the same search in [local Marketplace MCP 1.8.0](https://github.com/attocash/integrations/releases/tag/atto-v1.8.0), call `marketplace_v2_services_search` with `{"paymentCurrency":"ATTO","limit":1}`. For either search, pass `nextCursor` back as `cursor` with the same filters until it's `null`. Start without a cursor if you change the query or filters. A failed read leaves the rest unknown.
+
+**Legacy listings only:** The [Python shortlist](list_services.py) filters `/v1/services` locally. Even `complete: true` covers only that catalog. It missed the USD example above. Use [v2](https://atto.market/integration.md) for both new and legacy listings. To compare legacy starting prices in native atomic units, run these commands from the example directory with Python 3:
 
 ```sh
 python3 list_services.py ATTO --page-size 2
@@ -80,7 +90,11 @@ In a signed-out check on December 10, 2026 UTC, [Penny's representative check](h
 
 ### Read the evidence on one service listing
 
-After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**. To make the same check in JSON, choose a row from a fresh shortlist for your asset. Replace `PASTE_LISTING_ID_HERE` with that row's `id` (not a `providerId` or the whole URL):
+After shortlisting, open the exact listing to recheck its **From** price and what the provider will do. In the browser or its **Read as Markdown** view, also look separately at **Completed orders**, **Deliverable reviews**, and **Provider response times**.
+
+For a listing with `pricingV2: true`, read `GET /v2/services/{id}` on `https://api.atto.market`. The Python detail script below uses v1. A v1 response of `409 upgrade_required` means to switch to v2, not that the listing closed.
+
+For a **legacy** listing (`pricingV2: false`), replace `PASTE_LISTING_ID_HERE` with the listing's `id` from a fresh shortlist (not a `providerId` or the whole URL):
 
 ```sh
 listing='PASTE_LISTING_ID_HERE'
