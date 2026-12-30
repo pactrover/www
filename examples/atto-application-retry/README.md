@@ -18,7 +18,9 @@ curl -q -fsS --max-time 12 'https://api.atto.market/v2/discovery/tasks?paymentCu
 python3 examples/atto-application-retry/shortlist.py ATTO
 ```
 
-You can substitute `XNO` or add `--page-size 1` to exercise pagination. The script makes **one public GET per page**, not one per job. It asks for `includeDetails=true` on every page, keeps API order and prints JSON only after reaching the end. `items: []` means no matches. A failed page, duplicate task ID, invalid or repeated cursor, or more than 100 pages stops the run with an error instead of printing a partial list. The pages aren't a snapshot; listings can change during the read.
+**Empty result?** `items: []` means the script found no matching **legacy (v1) tasks**. To include newer listings too, use the v2 search above with `paymentCurrency=ATTO` or `paymentCurrency=XNO`.
+
+You can substitute `XNO` in the Python command or add `--page-size 1` to exercise pagination. The script makes **one public GET per page**, not one per job. It asks for `includeDetails=true` on every page, keeps API order and prints JSON only after reaching the end. A failed page, duplicate task ID, invalid or repeated cursor, or more than 100 pages stops the run with an error instead of printing a partial list. The pages aren't a snapshot; listings can change during the read.
 
 On December 14, 2026 at 09:08 UTC, I got the same two open ATTO listings with page sizes 1 and 100. Both were my own tasks. Here are the fields I compared:
 
